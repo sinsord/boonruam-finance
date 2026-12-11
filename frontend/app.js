@@ -88,14 +88,41 @@
       return j.data;
     });
   }
-  function handleErr(e) {
-    if (e && e.code === 'PENDING') { showPending(); return; }
-    if (/token|expired|หมดอายุ|unauthor/i.test(e && e.message || '')) {
+  function isAuthErr(e) { return /token|expired|หมดอายุ|โทเคน|unauthor/i.test(e && e.message || ''); }
+  function tokenInfo() {
+    var t = S.idToken;
+    if (!t) return { present: false };
+    try {
+      var b = JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))));
+      return { present: true, aud: b.aud, iss: b.iss, expired: b.exp * 1000 < Date.now(), exp: new Date(b.exp * 1000).toLocaleString('th-TH') };
+    } catch (x) { return { present: true, unreadable: true }; }
+  }
+  // ลองเข้าสู่ระบบใหม่ได้ 1 ครั้งต่อ session ถ้ายังไม่ผ่านให้แสดงสาเหตุ ไม่วนซ้ำ
+  function authFailed(e) {
+    var tried = sessionStorage.getItem('relogin') === '1';
+    if (!tried) {
+      sessionStorage.setItem('relogin', '1');
       try { liff.logout(); } catch (x) { /* ไม่ต้องทำอะไร */ }
-      toast('เซสชันหมดอายุ กำลังเข้าสู่ระบบใหม่', true);
-      setTimeout(function () { liff.login(); }, 800);
+      liff.login();
       return;
     }
+    var ti = tokenInfo(), rows = '';
+    if (!ti.present) rows = 'ไม่ได้รับ ID Token จาก LINE (ตรวจว่า LIFF เปิด scope "openid" แล้ว)';
+    else if (ti.unreadable) rows = 'อ่าน ID Token ไม่ได้';
+    else rows = 'aud (Channel ID): ' + ti.aud + '<br>หมดอายุ: ' + esc(ti.exp) + (ti.expired ? ' (หมดอายุแล้ว)' : '') + '<br>iss: ' + esc(ti.iss);
+    $app.innerHTML = '<div class="center-screen">' + logoSvg(100, true) + '<h2>เข้าสู่ระบบไม่สำเร็จ</h2>' +
+      '<p>' + esc((e && e.message) || 'ยืนยันตัวตนไม่ผ่าน') + '</p>' +
+      '<p style="font-size:12px;text-align:left;background:#fff;padding:10px;border-radius:8px;word-break:break-all">' + rows + '</p>' +
+      '<button class="btn" id="btn-relogin">ออกจากระบบแล้วลองใหม่</button></div>';
+    document.getElementById('btn-relogin').onclick = function () {
+      sessionStorage.removeItem('relogin');
+      try { liff.logout(); } catch (x) { /* ไม่ต้องทำอะไร */ }
+      location.reload();
+    };
+  }
+  function handleErr(e) {
+    if (e && e.code === 'PENDING') { showPending(); return; }
+    if (isAuthErr(e)) { authFailed(e); return; }
     toast((e && e.message) || 'เกิดข้อผิดพลาด', true);
   }
 
@@ -140,6 +167,7 @@
       }
       S.idToken = liff.getIDToken();
       return api('me').then(function (d) {
+        sessionStorage.removeItem('relogin');
         if (d && d.user) S.me = d.user;
         return Promise.all([api('listCategories'), api('listProjects')]);
       }).then(function (r) {
@@ -148,7 +176,7 @@
       });
     }).catch(function (e) {
       if (e && e.code === 'PENDING') showPending();
-      else if (/token|expired|หมดอายุ/i.test(e && e.message || '')) handleErr(e);
+      else if (isAuthErr(e)) authFailed(e);
       else showError((e && e.message) || 'เกิดข้อผิดพลาด');
     });
   }
@@ -161,7 +189,6 @@
       { id: 'projects', ico: '🏗️', label: 'จัดการโครงการ' }
     ];
     if (r === 'owner' || r === 'accountant') {
-      m.push({ id: 'import', ico: '📥', label: 'นำเข้า Excel' });
       m.push({ id: 'audit', ico: '🕑', label: 'ประวัติ' });
     }
     if (r === 'owner') m.push({ id: 'users', ico: '👥', label: 'ผู้ใช้' });
@@ -193,7 +220,7 @@
     var main = document.getElementById('main');
     main.innerHTML = '<div class="empty"><div class="spinner" style="margin:0 auto"></div></div>';
     window.scrollTo(0, 0);
-    var fn = { dashboard: viewDashboard, tx: viewTx, projects: viewProjects, project: viewProject, 'import': viewImport, audit: viewAudit, users: viewUsers }[view];
+    var fn = { dashboard: viewDashboard, tx: viewTx, projects: viewProjects, project: viewProject, audit: viewAudit, users: viewUsers }[view];
     Promise.resolve().then(fn).catch(function (e) {
       main.innerHTML = '<div class="empty">โหลดข้อมูลไม่สำเร็จ</div>';
       handleErr(e);
@@ -284,7 +311,7 @@
       return '<option value="' + esc(pr.id) + '"' + (f.project_id === pr.id ? ' selected' : '') + '>' + esc(pr.name) + '</option>';
     }).join('');
     var addBtn = canAdd() ? '<button class="btn primary" id="btn-add-tx">+ เพิ่มรายการ</button>' : '';
-    var impBtn = isWriter() ? '<button class="btn" data-nav-go="import">นำเข้า Excel</button>' : '';
+    var impBtn = '';
     main().innerHTML =
       '<div class="page-head"><h2>รายการรับ-จ่าย</h2><div class="actions">' + impBtn + addBtn + '</div></div>' +
       '<div class="card"><div class="filters">' +
