@@ -185,19 +185,19 @@
   function menuItems() {
     var r = role(), m = [
       { id: 'dashboard', ico: '📊', label: 'ภาพรวม' },
-      { id: 'tx', ico: '🧾', label: 'รับ-จ่าย' },
-      { id: 'projects', ico: '🏗️', label: 'จัดการโครงการ' }
+      { id: 'tx', ico: '🧾', label: 'รายการรับ-จ่าย', short: 'รายการ' },
+      { id: 'projects', ico: '🏗️', label: 'จัดการโครงการ', short: 'โครงการ' }
     ];
     if (r === 'owner' || r === 'accountant') {
-      m.push({ id: 'audit', ico: '🕑', label: 'ประวัติ' });
+      m.push({ id: 'audit', ico: '🕑', label: 'ประวัติการใช้งาน', short: 'ประวัติ' });
     }
-    if (r === 'owner') m.push({ id: 'users', ico: '👥', label: 'ผู้ใช้' });
+    if (r === 'owner') m.push({ id: 'users', ico: '👥', label: 'จัดการผู้ใช้', short: 'ผู้ใช้' });
     return m;
   }
   function renderShell() {
     var u = S.me || {};
     var nav = menuItems().map(function (m) {
-      return '<button class="nav-item" data-nav="' + m.id + '"><span class="ico">' + m.ico + '</span><span>' + esc(m.label) + '</span></button>';
+      return '<button class="nav-item" data-nav="' + m.id + '"><span class="ico">' + m.ico + '</span><span class="lg">' + esc(m.label) + '</span><span class="sm-l">' + esc(m.short || m.label) + '</span></button>';
     }).join('');
     var pic = safeUrl(u.picture) ? '<img class="avatar" src="' + esc(u.picture) + '" alt="">' : '<span class="avatar"></span>';
     $app.innerHTML =
@@ -424,27 +424,103 @@
   function refreshView() { go(S.view); }
 
   // ---------- งาน/โครงการ ----------
-  function viewProjects() {
-    return api('listProjects').then(function (list) {
-      S.projects = list || [];
-      var add = isWriter() ? '<button class="btn primary" id="btn-add-proj">+ เพิ่มงาน</button>' : '';
-      var cards = S.projects.map(function (p) {
-        var po = safeUrl(p.po_file_url) ? ' <a href="' + esc(p.po_file_url) + '" target="_blank" rel="noopener">ไฟล์ PO</a>' : '';
-        var st = p.status === 'เสร็จสิ้น' ? 'green' : (p.status === 'ยกเลิก' ? 'red' : 'amber');
-        return '<div class="proj"><div class="proj-head"><div><h3><a href="#" data-open-proj="' + esc(p.id) + '" style="color:inherit;text-decoration:none">' + esc(p.name) + '</a></h3><div class="muted">' + esc(p.customer || '') + '</div></div><span class="badge ' + st + '">' + esc(p.status || '-') + '</span></div>' +
-          '<dl><dt>เลขที่ PO</dt><dd>' + esc(p.po_number || '-') + po + '</dd>' +
-          '<dt>มูลค่างาน</dt><dd>' + money(p.contract_value) + '</dd>' +
-          '<dt>ต้นทุน</dt><dd class="expense">' + money(p.expense) + '</dd>' +
-          '<dt>กำไร</dt><dd class="' + (num(p.profit) >= 0 ? 'income' : 'expense') + '"><b>' + money(p.profit) + '</b></dd>' +
-          '<dt>% Margin</dt><dd>' + pct(p.margin) + '</dd>' +
-          '<dt>วันเข้า onsite</dt><dd>' + fmtDate(p.onsite_start_date) + '</dd>' +
-          '<dt>วันจบงาน</dt><dd>' + fmtDate(p.end_date) + '</dd></dl>' +
-          '<div class="actions"><button class="btn small primary" data-open-proj="' + esc(p.id) + '">เปิดโครงการ</button>' +
-          (isWriter() ? '<button class="btn small" data-edit-proj="' + esc(p.id) + '">แก้ไข</button>' : '') + '</div></div>';
-      }).join('');
-      main().innerHTML = '<div class="page-head"><h2>จัดการโครงการ</h2><div class="actions">' + add + '</div></div>' +
-        (cards ? '<div class="proj-grid">' + cards + '</div>' : '<div class="card empty">ยังไม่มีงาน</div>');
+  // ---------- จัดการโครงการ: รายการโครงการ (ตามดีไซน์ในแคนวาส) ----------
+  var PALETTE = ['#2E6BB8', '#16A34A', '#b45309', '#7c3aed', '#0891b2'];
+  var projMembers = null; // รายชื่อทีมงานทั้งหมด (null = แบ็กเอนด์ยังไม่รองรับ)
+  function statusCls(st) { return st === 'เสร็จสิ้น' ? 'b-done' : (st === 'ยกเลิก' ? 'b-out' : (st === 'รอดำเนินการ' ? 'b-wait' : 'b-run')); }
+  function budgetPct(p) { var cv = num(p.contract_value); return cv > 0 ? Math.round(num(p.expense) / cv * 100) : 0; }
+  function budgetColor(pc) { return pc >= 90 ? 'var(--expense)' : (pc >= 70 ? '#F59E0B' : 'var(--accent)'); }
+  function avatarsHtml(list) {
+    if (!list || !list.length) return '<span class="muted">—</span>';
+    var shown = list.slice(0, 3).map(function (m, i) {
+      return '<span class="avatar-s" style="background:' + PALETTE[i % 5] + '">' + esc(String(m.name || '?').charAt(0)) + '</span>';
+    }).join('');
+    if (list.length > 3) shown += '<span class="avatar-s" style="background:#64748b">+' + (list.length - 3) + '</span>';
+    return '<span class="avatar-row">' + shown + '</span>';
+  }
+  function membersOf(id) {
+    return (projMembers || []).filter(function (m) { return String(m.project_id) === String(id); });
+  }
+  function projKpi(label, val, color, sub) {
+    return '<div class="kpi2"><div class="kl">' + esc(label) + '</div><div class="kv" style="color:' + (color || 'inherit') + '">' + val + '</div><div class="ks">' + esc(sub || '') + '</div></div>';
+  }
+  function filteredProjects() {
+    var q = (S.pq || '').trim().toLowerCase(), st = S.pst || '';
+    return S.projects.filter(function (p) {
+      if (st && p.status !== st) return false;
+      if (!q) return true;
+      return [p.name, p.customer, p.po_number].join(' ').toLowerCase().indexOf(q) >= 0;
     });
+  }
+  function projRowsHtml(list) {
+    if (!list.length) return '<tr><td colspan="8" class="empty">ไม่พบโครงการ</td></tr>';
+    return list.map(function (p) {
+      var pc = budgetPct(p), mem = membersOf(p.id), profit = num(p.profit);
+      return '<tr><td><a href="#" class="plink" data-open-proj="' + esc(p.id) + '">' + esc(p.name) + '</a><div class="muted sm">' + esc(p.customer || '') + '</div></td>' +
+        '<td class="muted">' + esc(p.po_number || '-') + '</td>' +
+        '<td class="right num">฿' + money0(p.contract_value) + '</td>' +
+        '<td style="min-width:150px"><div class="between sm"><span class="num expense">฿' + money0(p.expense) + '</span><span class="muted">' + pc + '%</span></div><div class="bar"><i style="width:' + Math.min(100, pc) + '%;background:' + budgetColor(pc) + '"></i></div></td>' +
+        '<td class="right num ' + (profit >= 0 ? 'income' : 'expense') + '">฿' + money0(profit) + '</td>' +
+        '<td class="right">' + (num(p.income) > 0 ? pct(p.margin) : '—') + '</td>' +
+        '<td>' + (projMembers ? avatarsHtml(mem) : '<span class="muted">—</span>') + '</td>' +
+        '<td><span class="badge ' + statusCls(p.status) + '">' + esc(p.status || '-') + '</span></td></tr>';
+    }).join('');
+  }
+  function projCardsHtml(list) {
+    if (!list.length) return '<div class="card empty">ไม่พบโครงการ</div>';
+    return list.map(function (p) {
+      var pc = budgetPct(p), mem = membersOf(p.id), profit = num(p.profit);
+      return '<a href="#" class="card pcard" data-open-proj="' + esc(p.id) + '">' +
+        '<div class="between top"><div style="min-width:0"><div class="pname">' + esc(p.name) + '</div><div class="muted xs">' + esc(p.customer || '') + ' · ' + esc(p.po_number || '-') + '</div></div><span class="badge ' + statusCls(p.status) + '">' + esc(p.status || '-') + '</span></div>' +
+        '<div class="three"><div><div class="xs muted">มูลค่างาน</div><div class="num sm">฿' + money0(p.contract_value) + '</div></div><div><div class="xs muted">ต้นทุน</div><div class="num sm expense">฿' + money0(p.expense) + '</div></div><div><div class="xs muted">กำไร</div><div class="num sm ' + (profit >= 0 ? 'income' : 'expense') + '">฿' + money0(profit) + '</div></div></div>' +
+        '<div class="bar"><i style="width:' + Math.min(100, pc) + '%;background:' + budgetColor(pc) + '"></i></div>' +
+        '<div class="between xs muted" style="margin-top:8px"><span>ใช้งบ ' + pc + '%</span>' + (projMembers ? (mem.length ? avatarsHtml(mem) : '<span>ยังไม่มีทีม</span>') : '') + '</div></a>';
+    }).join('');
+  }
+  function money0(v) { return num(v).toLocaleString('th-TH', { maximumFractionDigits: 0 }); }
+  function paintProjList() {
+    var list = filteredProjects();
+    var t = document.getElementById('pj-rows'), c = document.getElementById('pj-cards'), n = document.getElementById('pj-count');
+    if (t) t.innerHTML = projRowsHtml(list);
+    if (c) c.innerHTML = projCardsHtml(list);
+    if (n) n.textContent = 'แสดง ' + list.length + ' จาก ' + S.projects.length + ' โครงการ · กดชื่อโครงการเพื่อเปิดรายละเอียด';
+  }
+  function viewProjects() {
+    return Promise.all([api('listProjects'), api('listProjectMembers', {}).catch(function () { return null; })]).then(function (r) {
+      S.projects = r[0] || []; projMembers = r[1];
+      var ps = S.projects.filter(function (p) { return p.status !== 'ยกเลิก'; });
+      var run = S.projects.filter(function (p) { return p.status === 'กำลังดำเนินการ'; }).length;
+      var done = S.projects.filter(function (p) { return p.status === 'เสร็จสิ้น'; }).length;
+      var wait = S.projects.filter(function (p) { return p.status === 'รอดำเนินการ'; }).length;
+      var contract = 0, cost = 0, profit = 0;
+      ps.forEach(function (p) { contract += num(p.contract_value); cost += num(p.expense); profit += num(p.profit); });
+      var stOpts = ['', 'กำลังดำเนินการ', 'เสร็จสิ้น', 'รอดำเนินการ', 'ยกเลิก'].map(function (s) {
+        return '<option value="' + esc(s) + '"' + ((S.pst || '') === s ? ' selected' : '') + '>' + (s || 'ทั้งหมด') + '</option>';
+      }).join('');
+      main().innerHTML =
+        '<div class="page-head"><div><h2>จัดการโครงการ</h2><div class="muted sm">ภาพรวมมูลค่า ต้นทุน กำไร และทีมงานของทุกโครงการ</div></div></div>' +
+        '<div class="kpi2-row">' +
+        projKpi('โครงการทั้งหมด', S.projects.length, '', 'กำลังดำเนินการ ' + run + ' · เสร็จสิ้น ' + done + ' · รอ ' + wait) +
+        projKpi('มูลค่างานรวม', '฿' + money0(contract), '', 'ทุกโครงการที่ยังไม่ยกเลิก') +
+        projKpi('ซื้อของ/ต้นทุนรวม', '฿' + money0(cost), 'var(--expense)', contract > 0 ? 'คิดเป็น ' + Math.round(cost / contract * 100) + '% ของมูลค่างาน' : '') +
+        projKpi('กำไรรวม', '฿' + money0(profit), 'var(--income)', 'จากรายรับที่รับแล้ว') + '</div>' +
+        '<div class="card toolbar"><div class="field grow"><label>ค้นหา</label><input type="search" id="pj-q" placeholder="ชื่อโครงการ / ลูกค้า / เลข PO" value="' + esc(S.pq || '') + '"></div>' +
+        '<div class="field" style="min-width:170px"><label>สถานะ</label><select id="pj-st">' + stOpts + '</select></div>' +
+        '<div class="actions" style="margin-left:auto"><button class="btn" data-pjl-export>⬇ Export Excel</button>' + (isWriter() ? '<button class="btn primary" id="btn-add-proj">+ เพิ่มโครงการ</button>' : '') + '</div></div>' +
+        '<div class="card pj-desktop" style="padding:4px 4px 0"><div class="table-wrap"><table style="min-width:980px"><thead><tr><th>โครงการ / ลูกค้า</th><th>เลขที่ PO</th><th class="right">มูลค่างาน</th><th>ซื้อของ/ต้นทุน (ใช้งบ)</th><th class="right">กำไร</th><th class="right">Margin</th><th>ทีมงาน</th><th>สถานะ</th></tr></thead><tbody id="pj-rows"></tbody></table></div>' +
+        '<div id="pj-count" class="muted sm" style="padding:14px 18px;border-top:1px solid #f3f5f9"></div></div>' +
+        '<div class="pj-mobile" id="pj-cards"></div>';
+      paintProjList();
+    });
+  }
+  function exportProjectList() {
+    if (typeof XLSX === 'undefined') return;
+    var rows = [['โครงการ', 'ลูกค้า', 'เลขที่ PO', 'มูลค่างาน', 'ต้นทุน', 'กำไร', '% Margin', 'สถานะ', 'วันเข้า onsite', 'วันจบงาน']].concat(filteredProjects().map(function (p) {
+      return [p.name, p.customer, p.po_number, num(p.contract_value), num(p.expense), num(p.profit), num(p.margin), p.status, isoDate(p.onsite_start_date), isoDate(p.end_date)];
+    }));
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'โครงการ');
+    XLSX.writeFile(wb, 'รายการโครงการ.xlsx');
   }
   function openProjForm(p) {
     var edit = !!p;
@@ -634,57 +710,65 @@
     var inc = num(pf.income != null ? pf.income : p.income), exp = num(pf.expense != null ? pf.expense : p.expense);
     var profit = pf.profit != null ? num(pf.profit) : inc - exp;
     var margin = pf.margin != null ? pf.margin : p.margin;
-    var used = cv > 0 ? Math.min(100, exp / cv * 100) : 0;
-    var barColor = used >= 90 ? 'var(--expense)' : (used >= 70 ? '#F59E0B' : 'var(--accent)');
-    var st = p.status === 'เสร็จสิ้น' ? 'green' : (p.status === 'ยกเลิก' ? 'red' : 'amber');
-    var poLink = safeUrl(p.po_file_url) ? ' · <a href="' + esc(p.po_file_url) + '" target="_blank" rel="noopener">ไฟล์ PO</a>' : '';
+    var pc = cv > 0 ? Math.round(exp / cv * 100) : 0;
+    var poLink = safeUrl(p.po_file_url) ? '<a href="' + esc(p.po_file_url) + '" target="_blank" rel="noopener">เปิดไฟล์ PO</a>' : '<span class="muted">—</span>';
     var members = PD.members, docs = PD.docs;
     var labor = (members || []).reduce(function (s, m) { return s + num(m.daily_wage) * num(m.days); }, 0);
 
-    var html = '<div class="page-head"><div><button class="btn small" data-pj-back>← กลับ</button> <h2 style="display:inline;margin-left:8px">' + esc(p.name) + '</h2> <span class="badge ' + st + '">' + esc(p.status || '-') + '</span></div>' +
+    var html = '<div class="page-head"><div><a href="#" class="backlink" data-pj-back>‹ กลับไปรายการโครงการ</a><h2>' + esc(p.name) + '</h2>' +
+      '<div class="muted sm"><span class="badge ' + statusCls(p.status) + '">' + esc(p.status || '-') + '</span> &nbsp;ลูกค้า: ' + esc(p.customer || '-') + ' · ' + esc(p.po_number || '-') + '</div></div>' +
       '<div class="actions"><button class="btn" data-pj-export>⬇ Export Excel</button>' +
-      (isWriter() ? '<button class="btn" data-edit-proj="' + esc(p.id) + '">แก้ไขโครงการ</button>' : '') + '</div></div>' +
-      '<div class="kpis five">' +
-      kpi('มูลค่างาน', cv, '') + kpi('รายรับ', inc, 'in') + kpi('ซื้อของ/ต้นทุน', exp, 'out') + kpi('กำไร', profit, '') +
-      '<div class="kpi"><div class="label">% Margin</div><div class="val">' + pct(margin) + '</div></div></div>' +
-      '<div class="card"><div style="display:flex;justify-content:space-between"><b>การใช้งบ (ต้นทุน / มูลค่างาน)</b><span>' + (cv > 0 ? pct(exp / cv * 100) : '-') + '</span></div>' +
-      '<div style="height:10px;background:#e8edf4;border-radius:99px;margin-top:8px;overflow:hidden"><div style="height:100%;width:' + used + '%;background:' + barColor + '"></div></div>' +
-      '<dl class="info-list">' +
-      '<dt>ลูกค้า</dt><dd>' + esc(p.customer || '-') + '</dd>' +
-      '<dt>เลขที่ PO</dt><dd>' + esc(p.po_number || '-') + poLink + '</dd>' +
-      '<dt>วันเข้า onsite</dt><dd>' + fmtDate(p.onsite_start_date) + '</dd>' +
-      '<dt>วันจบงาน</dt><dd>' + fmtDate(p.end_date) + '</dd></dl></div>';
+      (isWriter() ? '<button class="btn" data-edit-proj="' + esc(p.id) + '">✎ แก้ไขโครงการ</button>' : '') + '</div></div>' +
+      '<div class="kpi2-row five">' +
+      projKpi('มูลค่างาน', '฿' + money0(cv), '', p.po_number ? 'ตามใบสั่งซื้อ ' + p.po_number : '') +
+      projKpi('รายรับที่ได้รับ', '฿' + money0(inc), 'var(--income)', cv > 0 ? Math.round(inc / cv * 100) + '% ของมูลค่างาน' : '') +
+      projKpi('ซื้อของ/ต้นทุน', '฿' + money0(exp), 'var(--expense)', 'รวมค่าของ ค่าแรง ค่าเดินทาง') +
+      projKpi('กำไร', '฿' + money0(profit), '', 'รายรับ − ต้นทุน') +
+      projKpi('% Margin', inc > 0 ? pct(margin) : '—', 'var(--accent)', 'กำไร ÷ รายรับ') + '</div>' +
+      '<div class="card" style="padding:18px 20px"><div class="between"><h3 style="margin:0">การใช้งบ (ต้นทุน ÷ มูลค่างาน)</h3><span class="num" style="font-size:18px">' + (cv > 0 ? pc + '%' : '-') + '</span></div>' +
+      '<div class="bar big"><i style="width:' + Math.min(100, pc) + '%;background:' + budgetColor(pc) + '"></i></div>' +
+      '<div class="between sm muted" style="margin-top:8px"><span>ใช้แล้ว ฿' + money0(exp) + '</span><span>คงเหลือ ฿' + money0(cv - exp) + '</span></div>' +
+      '<div class="meta-row"><span><span class="muted">วันเข้า onsite</span> <b>' + fmtDate(p.onsite_start_date) + '</b></span><span><span class="muted">วันจบงาน (แผน)</span> <b>' + fmtDate(p.end_date) + '</b></span><span><span class="muted">ไฟล์ PO</span> ' + poLink + '</span></div></div>';
 
-    // ทีมงาน
-    html += '<div class="card"><div class="page-head" style="margin-bottom:8px"><h3 style="margin:0">ทีมงาน' + (members ? ' (' + members.length + ' คน · ค่าแรงประมาณ ฿' + money(labor) + ')' : '') + '</h3>' +
-      '<div class="actions">' + (isWriter() && members ? '<button class="btn small" data-pm-import>นำเข้า Excel</button><button class="btn small primary" data-pm-add>+ เพิ่มคน</button>' : '') + '</div></div>';
-    if (!members) html += backendHint('ทีมงาน');
-    else if (!members.length) html += '<div class="empty">ยังไม่มีรายชื่อทีมงาน</div>';
-    else html += '<div class="table-wrap"><table><thead><tr><th>ชื่อ</th><th>ตำแหน่ง</th><th class="right">ค่าแรง/วัน</th><th class="right">จำนวนวัน</th><th class="right">รวม</th><th>หมายเหตุ</th>' + (isWriter() ? '<th></th>' : '') + '</tr></thead><tbody>' +
-      members.map(function (m) {
-        return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.position) + '</td><td class="right">' + money(m.daily_wage) + '</td><td class="right">' + num(m.days) + '</td><td class="right">' + money(num(m.daily_wage) * num(m.days)) + '</td><td>' + esc(m.note) + '</td>' +
-          (isWriter() ? '<td class="nowrap"><button class="btn small" data-pm-edit="' + esc(m.id) + '">แก้ไข</button> <button class="btn small danger" data-pm-del="' + esc(m.id) + '">ลบ</button></td>' : '') + '</tr>';
-      }).join('') + '</tbody></table></div><p class="hint">ค่าแรงรวมเป็นตัวเลขประมาณการ ไม่ได้ถูกบันทึกเป็นรายจ่ายอัตโนมัติ — บันทึกจริงที่ส่วนรายรับ-จ่ายด้านล่าง</p>';
-    html += '</div>';
-
-    // เอกสาร
-    html += '<div class="card"><div class="page-head" style="margin-bottom:8px"><h3 style="margin:0">เอกสารโครงการ' + (docs ? ' (' + docs.length + ')' : '') + '</h3>' +
-      '<div class="actions">' + (isWriter() && docs ? '<button class="btn small primary" data-doc-add>+ อัปโหลด / แนบลิงก์</button>' : '') + '</div></div>';
-    if (!docs) html += backendHint('เอกสาร');
-    else if (!docs.length) html += '<div class="empty">ยังไม่มีเอกสาร</div>';
-    else html += '<div class="table-wrap"><table><thead><tr><th>ชื่อเอกสาร</th><th>ประเภท</th><th>วันที่เพิ่ม</th><th>โดย</th><th></th></tr></thead><tbody>' +
-      docs.map(function (d) {
-        var link = safeUrl(d.url) ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(d.name) + '</a>' : esc(d.name);
-        return '<tr><td>' + link + '</td><td><span class="badge">' + esc(d.type || '-') + '</span></td><td>' + fmtDate(d.created_at) + '</td><td>' + esc(d.created_by) + '</td><td>' +
-          (isWriter() ? '<button class="btn small danger" data-doc-del="' + esc(d.id) + '">ลบ</button>' : '') + '</td></tr>';
+    // ซ้าย: ทีมงาน | ขวา: เอกสาร + ต้นทุนแยกหมวด
+    var team = '<div class="card" style="padding:6px 6px 0;flex:3 1 560px;min-width:0"><div class="between wrap" style="padding:14px 14px 4px"><div><h3 style="margin:0">ทีมงานโครงการ</h3>' +
+      (members ? '<div class="muted sm">' + members.length + ' คน · ค่าแรงประมาณการ <b style="color:var(--text)">฿' + money0(labor) + '</b></div>' : '') + '</div>' +
+      '<div class="actions">' + (isWriter() && members ? '<button class="btn small" data-pm-import>⬆ นำเข้ารายชื่อ Excel</button><button class="btn small primary" data-pm-add>+ เพิ่มคน</button>' : '') + '</div></div>';
+    if (!members) team += backendHint('ทีมงาน');
+    else if (!members.length) team += '<div class="empty">ยังไม่มีรายชื่อทีมงาน</div>';
+    else team += '<div class="table-wrap"><table style="min-width:520px"><thead><tr><th>ชื่อ</th><th>ตำแหน่ง</th><th class="right">ค่าแรง/วัน</th><th class="right">จำนวนวัน</th><th class="right">รวม (บาท)</th>' + (isWriter() ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      members.map(function (m, i) {
+        return '<tr><td><span class="avatar-s own" style="background:' + PALETTE[i % 5] + '">' + esc(String(m.name || '?').charAt(0)) + '</span> <b>' + esc(m.name) + '</b></td><td class="muted">' + esc(m.position) + '</td><td class="right">' + money0(m.daily_wage) + '</td><td class="right">' + num(m.days) + '</td><td class="right num">' + money0(num(m.daily_wage) * num(m.days)) + '</td>' +
+          (isWriter() ? '<td class="right nowrap"><button class="icon-btn" aria-label="แก้ไข" data-pm-edit="' + esc(m.id) + '">✎</button><button class="icon-btn danger" aria-label="ลบ" data-pm-del="' + esc(m.id) + '">🗑</button></td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div>';
-    html += '</div>';
+    team += '<div class="hint" style="padding:12px 16px;border-top:1px solid #f3f5f9;margin:0">ค่าแรงรวมเป็นตัวเลขประมาณการ ไม่ถูกบันทึกเป็นรายจ่ายอัตโนมัติ — บันทึกจริงที่ตารางรายรับ-จ่ายด้านล่าง</div></div>';
 
-    // รายรับ-จ่ายของโครงการ
-    html += '<div class="card"><div class="page-head" style="margin-bottom:8px"><h3 style="margin:0">รายรับ-จ่ายของโครงการ (' + PD.txs.length + ')</h3><div class="actions">' +
-      (isWriter() ? '<button class="btn small" data-pj-import>นำเข้า Excel</button>' : '') +
-      (canAdd() ? (isWriter() ? '<button class="btn small" data-pj-addtx="income">+ รายรับ</button>' : '') + '<button class="btn small primary" data-pj-addtx="expense">+ รายจ่าย (ซื้อของ)</button>' : '') +
-      '</div></div>' + txTable(PD.txs, true) + '</div>';
+    var docCard = '<div class="card" style="padding:16px 18px"><div class="between" style="margin-bottom:6px"><h3 style="margin:0">เอกสารโครงการ' + (docs ? ' (' + docs.length + ')' : '') + '</h3>' +
+      (isWriter() && docs ? '<button class="btn small primary" data-doc-add>+ เพิ่มเอกสาร</button>' : '') + '</div>';
+    if (!docs) docCard += backendHint('เอกสาร');
+    else if (!docs.length) docCard += '<div class="empty">ยังไม่มีเอกสาร</div>';
+    else docCard += docs.map(function (d) {
+      var nm = safeUrl(d.url) ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener" class="doc-name">' + esc(d.name) + '</a>' : '<span class="doc-name">' + esc(d.name) + '</span>';
+      return '<div class="doc-row"><span class="doc-ico">📄</span><div style="flex:1;min-width:0">' + nm + '<div class="xs muted">' + esc(d.type || '-') + ' · ' + fmtDate(d.created_at) + '</div></div>' +
+        (isWriter() ? '<button class="icon-btn danger" aria-label="ลบเอกสาร" data-doc-del="' + esc(d.id) + '">🗑</button>' : '') + '</div>';
+    }).join('');
+    docCard += '<div class="hint" style="border-top:1px solid #f3f5f9;padding-top:10px;margin-top:4px">อัปโหลดไฟล์ (ไม่เกิน 5 MB) หรือแนบลิงก์ Google Drive</div></div>';
+
+    var cats = pf.expense_by_category || {}, crows = [];
+    if (Array.isArray(cats)) cats.forEach(function (c) { crows.push([c.category || c.name, num(c.amount || c.total)]); });
+    else Object.keys(cats).forEach(function (k) { crows.push([k, num(cats[k])]); });
+    crows = crows.filter(function (c) { return !(role() === 'staff' && isSalary(c[0])); }).sort(function (a, b) { return b[1] - a[1]; });
+    var tot = crows.reduce(function (s, c) { return s + c[1]; }, 0);
+    var catCard = '<div class="card" style="padding:16px 18px"><h3 style="margin-bottom:14px">ต้นทุนแยกตามหมวด</h3>' + (crows.length ? crows.map(function (c) {
+      return '<div style="margin-bottom:12px"><div class="between sm" style="margin-bottom:5px"><span>' + esc(c[0]) + '</span><span class="num">฿' + money0(c[1]) + '</span></div><div class="bar"><i style="width:' + (tot > 0 ? Math.round(c[1] / tot * 100) : 0) + '%;background:var(--accent)"></i></div></div>';
+    }).join('') : '<div class="empty">ยังไม่มีรายจ่าย</div>') + '</div>';
+
+    html += '<div class="two-col">' + team + '<div style="flex:2 1 340px;min-width:0;display:flex;flex-direction:column;gap:18px">' + docCard + catCard + '</div></div>';
+
+    html += '<div class="card" style="padding:6px 6px 0"><div class="between wrap" style="padding:14px 14px 6px"><div><h3 style="margin:0">รายรับ-จ่ายของโครงการ (' + PD.txs.length + ')</h3><div class="muted sm">เชื่อมกับเมนูรายรับ-จ่าย — รายการที่เพิ่มที่นี่จะผูกกับโครงการนี้อัตโนมัติ</div></div><div class="actions">' +
+      (isWriter() ? '<button class="btn small" data-pj-import>⬆ นำเข้า Excel</button>' : '') +
+      (isWriter() ? '<button class="btn small ghost-green" data-pj-addtx="income">+ รายรับ</button>' : '') +
+      (canAdd() ? '<button class="btn small primary red" data-pj-addtx="expense">+ รายจ่าย (ซื้อของ)</button>' : '') + '</div></div>' + txTable(PD.txs, true) + '</div>';
     main().innerHTML = html;
   }
 
@@ -789,6 +873,7 @@
     XLSX.writeFile(wb, 'โครงการ-' + String(p.name).replace(/[\\\/:*?"<>|]/g, '_') + '.xlsx');
   }
   document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-pjl-export]')) return exportProjectList();
     var t = e.target.closest('[data-open-proj],[data-pj-back],[data-pj-export],[data-pm-add],[data-pm-edit],[data-pm-del],[data-pm-import],[data-doc-add],[data-doc-del],[data-pj-addtx],[data-pj-import]');
     if (!t) return;
     e.preventDefault();
@@ -847,6 +932,8 @@
       return api('setUserActive', { user_id: el.getAttribute('data-user-active'), active: el.checked }).then(function () { toast('บันทึกแล้ว'); go('users'); }).catch(function (err) { handleErr(err); go('users'); });
     }
   });
+  document.addEventListener('input', function (e) { if (e.target.id === 'pj-q') { S.pq = e.target.value; paintProjList(); } });
+  document.addEventListener('change', function (e) { if (e.target.id === 'pj-st') { S.pst = e.target.value; paintProjList(); } });
   var qTimer;
   document.addEventListener('input', function (e) {
     if (e.target.getAttribute && e.target.getAttribute('data-f') === 'q') {
