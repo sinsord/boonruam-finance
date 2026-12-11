@@ -1,0 +1,25 @@
+# ระบบบริหารการเงินภายในบริษัท บุญรวมการช่าง จำกัด
+
+หน้าเว็บ (Frontend) ของระบบการเงิน ใช้ร่วมกับแบ็กเอนด์ Google Apps Script + Google Sheet
+
+## วิธีเปิดใช้งาน
+
+เปิดผ่านลิงก์ LIFF ในแอป LINE: https://liff.line.me/2013026541-V9mD6IOR
+
+(หน้าเว็บโฮสต์ที่ https://sinsord.github.io/boonruam-finance/ แต่ต้องเข้าผ่านลิงก์ LIFF เพื่อล็อกอินด้วย LINE)
+
+## โครงสร้าง
+
+- `frontend/` — index.html, styles.css, app.js, config.js (ค่า LIFF_ID และ API_URL)
+- `.github/workflows/pages.yml` — deploy โฟลเดอร์ `frontend` ขึ้น GitHub Pages อัตโนมัติเมื่อ push เข้า `main`
+
+## สิทธิ์การใช้งาน
+
+| บทบาท | สิทธิ์ |
+|---|---|
+| เจ้าของระบบ | ทุกเมนู รวมจัดการผู้ใช้ |
+| ฝ่ายบัญชี | บันทึก/แก้/ลบรายการ จัดการงาน นำเข้า Excel ดูประวัติ |
+| พนักงาน | เพิ่มได้เฉพาะรายจ่าย ดูภาพรวม ไม่เห็นหมวดเงินเดือน |
+| ผู้ดูข้อมูล | ดูอย่างเดียว |
+
+ผู้จัดทำ: Wasin Saibuakham
