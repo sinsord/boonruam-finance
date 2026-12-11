@@ -176,3 +176,10 @@ tr.err td { background: #fef2f2; }
   .form-grid { grid-template-columns: 1fr; }
   .page-head h2 { font-size: 19px; }
 }
+
+/* หน้ารายละเอียดโครงการ */
+.kpis.five { grid-template-columns: repeat(5, 1fr); }
+.info-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 14px 0 0; font-size: 14px; }
+.info-list dt { color: var(--muted); }
+.info-list dd { margin: 0; }
+@media (max-width: 860px) { .kpis.five { grid-template-columns: 1fr 1fr; } }

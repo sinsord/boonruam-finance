@@ -9,7 +9,7 @@
   var S = {
     me: null, idToken: null,
     cats: [], projects: [],
-    view: 'dashboard',
+    view: 'dashboard', projId: '',
     group: 'month', dFrom: '', dTo: '',
     txFilter: { type: '', category: '', project_id: '', from: '', to: '', q: '' },
     charts: [],
@@ -158,7 +158,7 @@
     var r = role(), m = [
       { id: 'dashboard', ico: '📊', label: 'ภาพรวม' },
       { id: 'tx', ico: '🧾', label: 'รับ-จ่าย' },
-      { id: 'projects', ico: '🏗️', label: 'งาน/โครงการ' }
+      { id: 'projects', ico: '🏗️', label: 'จัดการโครงการ' }
     ];
     if (r === 'owner' || r === 'accountant') {
       m.push({ id: 'import', ico: '📥', label: 'นำเข้า Excel' });
@@ -188,12 +188,12 @@
     S.view = view;
     destroyCharts();
     Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (b) {
-      b.classList.toggle('active', b.getAttribute('data-nav') === view);
+      b.classList.toggle('active', b.getAttribute('data-nav') === (view === 'project' ? 'projects' : view));
     });
     var main = document.getElementById('main');
     main.innerHTML = '<div class="empty"><div class="spinner" style="margin:0 auto"></div></div>';
     window.scrollTo(0, 0);
-    var fn = { dashboard: viewDashboard, tx: viewTx, projects: viewProjects, 'import': viewImport, audit: viewAudit, users: viewUsers }[view];
+    var fn = { dashboard: viewDashboard, tx: viewTx, projects: viewProjects, project: viewProject, 'import': viewImport, audit: viewAudit, users: viewUsers }[view];
     Promise.resolve().then(fn).catch(function (e) {
       main.innerHTML = '<div class="empty">โหลดข้อมูลไม่สำเร็จ</div>';
       handleErr(e);
@@ -339,9 +339,9 @@
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) o[el.name] = el.value; });
     return o;
   }
-  function openTxForm(t) {
+  function openTxForm(t, preset) {
     var edit = !!t;
-    t = t || { date: localIso(new Date()), type: 'expense', category: '', amount: '', description: '', project_id: '', receipt_url: '' };
+    t = t || Object.assign({ date: localIso(new Date()), type: 'expense', category: '', amount: '', description: '', project_id: '', receipt_url: '' }, preset || {});
     var staffOnly = role() === 'staff';
     var typeSel = staffOnly ? '<input type="hidden" name="type" value="expense"><input value="รายจ่าย" disabled>' :
       '<select name="type" id="f-type"><option value="expense"' + (t.type === 'expense' ? ' selected' : '') + '>รายจ่าย</option><option value="income"' + (t.type === 'income' ? ' selected' : '') + '>รายรับ</option></select>';
@@ -404,7 +404,7 @@
       var cards = S.projects.map(function (p) {
         var po = safeUrl(p.po_file_url) ? ' <a href="' + esc(p.po_file_url) + '" target="_blank" rel="noopener">ไฟล์ PO</a>' : '';
         var st = p.status === 'เสร็จสิ้น' ? 'green' : (p.status === 'ยกเลิก' ? 'red' : 'amber');
-        return '<div class="proj"><div class="proj-head"><div><h3>' + esc(p.name) + '</h3><div class="muted">' + esc(p.customer || '') + '</div></div><span class="badge ' + st + '">' + esc(p.status || '-') + '</span></div>' +
+        return '<div class="proj"><div class="proj-head"><div><h3><a href="#" data-open-proj="' + esc(p.id) + '" style="color:inherit;text-decoration:none">' + esc(p.name) + '</a></h3><div class="muted">' + esc(p.customer || '') + '</div></div><span class="badge ' + st + '">' + esc(p.status || '-') + '</span></div>' +
           '<dl><dt>เลขที่ PO</dt><dd>' + esc(p.po_number || '-') + po + '</dd>' +
           '<dt>มูลค่างาน</dt><dd>' + money(p.contract_value) + '</dd>' +
           '<dt>ต้นทุน</dt><dd class="expense">' + money(p.expense) + '</dd>' +
@@ -412,10 +412,10 @@
           '<dt>% Margin</dt><dd>' + pct(p.margin) + '</dd>' +
           '<dt>วันเข้า onsite</dt><dd>' + fmtDate(p.onsite_start_date) + '</dd>' +
           '<dt>วันจบงาน</dt><dd>' + fmtDate(p.end_date) + '</dd></dl>' +
-          '<div class="actions"><button class="btn small" data-proj-detail="' + esc(p.id) + '">ต้นทุนตามหมวด</button>' +
+          '<div class="actions"><button class="btn small primary" data-open-proj="' + esc(p.id) + '">เปิดโครงการ</button>' +
           (isWriter() ? '<button class="btn small" data-edit-proj="' + esc(p.id) + '">แก้ไข</button>' : '') + '</div></div>';
       }).join('');
-      main().innerHTML = '<div class="page-head"><h2>งาน/โครงการ</h2><div class="actions">' + add + '</div></div>' +
+      main().innerHTML = '<div class="page-head"><h2>จัดการโครงการ</h2><div class="actions">' + add + '</div></div>' +
         (cards ? '<div class="proj-grid">' + cards + '</div>' : '<div class="card empty">ยังไม่มีงาน</div>');
     });
   }
@@ -575,6 +575,215 @@
     });
   }
 
+  // ---------- หน้าจัดการโครงการ (รายละเอียดรายโครงการ) ----------
+  var PD = null; // ข้อมูลโครงการที่เปิดอยู่ (ใช้ export)
+  var DOC_TYPES = ['PO', 'ใบเสนอราคา', 'สัญญา', 'ใบเสร็จ/ใบกำกับภาษี', 'แบบ/แปลน', 'อื่นๆ'];
+  function backendHint(what) {
+    return '<div class="empty">ยังใช้' + what + 'ไม่ได้ — ต้องติดตั้งส่วนเพิ่มแบ็กเอนด์ (backend/ProjectExt.gs) ก่อน</div>';
+  }
+  function openProject(id) { S.projId = id; go('project'); }
+
+  function viewProject() {
+    var id = S.projId;
+    return Promise.all([
+      api('listProjects'),
+      api('getProjectProfit', { project_id: id }),
+      api('listTransactions', { project_id: id }),
+      api('listProjectMembers', { project_id: id }).catch(function () { return null; }),
+      api('listProjectDocs', { project_id: id }).catch(function () { return null; })
+    ]).then(function (r) {
+      S.projects = r[0] || [];
+      var p = S.projects.filter(function (x) { return String(x.id) === String(id); })[0];
+      if (!p) { main().innerHTML = '<div class="empty">ไม่พบโครงการ</div>'; return; }
+      var txs = visibleTx(r[2] || []);
+      txs.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+      PD = { proj: p, profit: r[1] || {}, txs: txs, members: r[3], docs: r[4] };
+      txCache = txs;
+      renderProject();
+    });
+  }
+  function renderProject() {
+    var p = PD.proj, pf = PD.profit, cv = num(p.contract_value);
+    var inc = num(pf.income != null ? pf.income : p.income), exp = num(pf.expense != null ? pf.expense : p.expense);
+    var profit = pf.profit != null ? num(pf.profit) : inc - exp;
+    var margin = pf.margin != null ? pf.margin : p.margin;
+    var used = cv > 0 ? Math.min(100, exp / cv * 100) : 0;
+    var barColor = used >= 90 ? 'var(--expense)' : (used >= 70 ? '#F59E0B' : 'var(--accent)');
+    var st = p.status === 'เสร็จสิ้น' ? 'green' : (p.status === 'ยกเลิก' ? 'red' : 'amber');
+    var poLink = safeUrl(p.po_file_url) ? ' · <a href="' + esc(p.po_file_url) + '" target="_blank" rel="noopener">ไฟล์ PO</a>' : '';
+    var members = PD.members, docs = PD.docs;
+    var labor = (members || []).reduce(function (s, m) { return s + num(m.daily_wage) * num(m.days); }, 0);
+
+    var html = '<div class="page-head"><div><button class="btn small" data-pj-back>← กลับ</button> <h2 style="display:inline;margin-left:8px">' + esc(p.name) + '</h2> <span class="badge ' + st + '">' + esc(p.status || '-') + '</span></div>' +
+      '<div class="actions"><button class="btn" data-pj-export>⬇ Export Excel</button>' +
+      (isWriter() ? '<button class="btn" data-edit-proj="' + esc(p.id) + '">แก้ไขโครงการ</button>' : '') + '</div></div>' +
+      '<div class="kpis five">' +
+      kpi('มูลค่างาน', cv, '') + kpi('รายรับ', inc, 'in') + kpi('ซื้อของ/ต้นทุน', exp, 'out') + kpi('กำไร', profit, '') +
+      '<div class="kpi"><div class="label">% Margin</div><div class="val">' + pct(margin) + '</div></div></div>' +
+      '<div class="card"><div style="display:flex;justify-content:space-between"><b>การใช้งบ (ต้นทุน / มูลค่างาน)</b><span>' + (cv > 0 ? pct(exp / cv * 100) : '-') + '</span></div>' +
+      '<div style="height:10px;background:#e8edf4;border-radius:99px;margin-top:8px;overflow:hidden"><div style="height:100%;width:' + used + '%;background:' + barColor + '"></div></div>' +
+      '<dl class="info-list">' +
+      '<dt>ลูกค้า</dt><dd>' + esc(p.customer || '-') + '</dd>' +
+      '<dt>เลขที่ PO</dt><dd>' + esc(p.po_number || '-') + poLink + '</dd>' +
+      '<dt>วันเข้า onsite</dt><dd>' + fmtDate(p.onsite_start_date) + '</dd>' +
+      '<dt>วันจบงาน</dt><dd>' + fmtDate(p.end_date) + '</dd></dl></div>';
+
+    // ทีมงาน
+    html += '<div class="card"><div class="page-head" style="margin-bottom:8px"><h3 style="margin:0">ทีมงาน' + (members ? ' (' + members.length + ' คน · ค่าแรงประมาณ ฿' + money(labor) + ')' : '') + '</h3>' +
+      '<div class="actions">' + (isWriter() && members ? '<button class="btn small" data-pm-import>นำเข้า Excel</button><button class="btn small primary" data-pm-add>+ เพิ่มคน</button>' : '') + '</div></div>';
+    if (!members) html += backendHint('ทีมงาน');
+    else if (!members.length) html += '<div class="empty">ยังไม่มีรายชื่อทีมงาน</div>';
+    else html += '<div class="table-wrap"><table><thead><tr><th>ชื่อ</th><th>ตำแหน่ง</th><th class="right">ค่าแรง/วัน</th><th class="right">จำนวนวัน</th><th class="right">รวม</th><th>หมายเหตุ</th>' + (isWriter() ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      members.map(function (m) {
+        return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.position) + '</td><td class="right">' + money(m.daily_wage) + '</td><td class="right">' + num(m.days) + '</td><td class="right">' + money(num(m.daily_wage) * num(m.days)) + '</td><td>' + esc(m.note) + '</td>' +
+          (isWriter() ? '<td class="nowrap"><button class="btn small" data-pm-edit="' + esc(m.id) + '">แก้ไข</button> <button class="btn small danger" data-pm-del="' + esc(m.id) + '">ลบ</button></td>' : '') + '</tr>';
+      }).join('') + '</tbody></table></div><p class="hint">ค่าแรงรวมเป็นตัวเลขประมาณการ ไม่ได้ถูกบันทึกเป็นรายจ่ายอัตโนมัติ — บันทึกจริงที่ส่วนรายรับ-จ่ายด้านล่าง</p>';
+    html += '</div>';
+
+    // เอกสาร
+    html += '<div class="card"><div class="page-head" style="margin-bottom:8px"><h3 style="margin:0">เอกสารโครงการ' + (docs ? ' (' + docs.length + ')' : '') + '</h3>' +
+      '<div class="actions">' + (isWriter() && docs ? '<button class="btn small primary" data-doc-add>+ อัปโหลด / แนบลิงก์</button>' : '') + '</div></div>';
+    if (!docs) html += backendHint('เอกสาร');
+    else if (!docs.length) html += '<div class="empty">ยังไม่มีเอกสาร</div>';
+    else html += '<div class="table-wrap"><table><thead><tr><th>ชื่อเอกสาร</th><th>ประเภท</th><th>วันที่เพิ่ม</th><th>โดย</th><th></th></tr></thead><tbody>' +
+      docs.map(function (d) {
+        var link = safeUrl(d.url) ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(d.name) + '</a>' : esc(d.name);
+        return '<tr><td>' + link + '</td><td><span class="badge">' + esc(d.type || '-') + '</span></td><td>' + fmtDate(d.created_at) + '</td><td>' + esc(d.created_by) + '</td><td>' +
+          (isWriter() ? '<button class="btn small danger" data-doc-del="' + esc(d.id) + '">ลบ</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    html += '</div>';
+
+    // รายรับ-จ่ายของโครงการ
+    html += '<div class="card"><div class="page-head" style="margin-bottom:8px"><h3 style="margin:0">รายรับ-จ่ายของโครงการ (' + PD.txs.length + ')</h3><div class="actions">' +
+      (isWriter() ? '<button class="btn small" data-pj-import>นำเข้า Excel</button>' : '') +
+      (canAdd() ? (isWriter() ? '<button class="btn small" data-pj-addtx="income">+ รายรับ</button>' : '') + '<button class="btn small primary" data-pj-addtx="expense">+ รายจ่าย (ซื้อของ)</button>' : '') +
+      '</div></div>' + txTable(PD.txs, true) + '</div>';
+    main().innerHTML = html;
+  }
+
+  function openMemberForm(m) {
+    var edit = !!m;
+    m = m || { name: '', position: '', daily_wage: '', days: '', note: '' };
+    modal(edit ? 'แก้ไขทีมงาน' : 'เพิ่มทีมงาน',
+      '<div class="form-grid"><div class="field"><label>ชื่อ</label><input name="name" required value="' + esc(m.name) + '"></div>' +
+      '<div class="field"><label>ตำแหน่ง</label><input name="position" value="' + esc(m.position) + '"></div>' +
+      '<div class="field"><label>ค่าแรง/วัน (บาท)</label><input type="number" name="daily_wage" step="0.01" min="0" inputmode="decimal" value="' + esc(m.daily_wage) + '"></div>' +
+      '<div class="field"><label>จำนวนวันทำงาน</label><input type="number" name="days" step="0.5" min="0" inputmode="decimal" value="' + esc(m.days) + '"></div>' +
+      '<div class="field full"><label>หมายเหตุ</label><input name="note" value="' + esc(m.note) + '"></div></div>',
+      function (form) {
+        var v = formVals(form);
+        v.project_id = S.projId; v.daily_wage = num(v.daily_wage); v.days = num(v.days);
+        if (edit) v.id = m.id;
+        return api(edit ? 'updateProjectMember' : 'addProjectMember', v).then(function () { toast('บันทึกแล้ว'); go('project'); });
+      });
+  }
+  function openDocForm() {
+    var typeOpts = DOC_TYPES.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
+    modal('เพิ่มเอกสาร',
+      '<div class="form-grid"><div class="field full"><label>ชื่อเอกสาร</label><input name="name" id="doc-name"></div>' +
+      '<div class="field full"><label>ประเภท</label><select name="type">' + typeOpts + '</select></div>' +
+      '<div class="field full"><label>อัปโหลดไฟล์ (ไม่เกิน 5 MB)</label><input type="file" name="file" id="doc-file"></div>' +
+      '<div class="field full"><label>หรือแนบลิงก์ (Google Drive ฯลฯ)</label><input type="url" name="url" placeholder="https://"></div></div>',
+      function (form) {
+        var v = formVals(form), file = form.elements.file.files[0];
+        if (!file && !v.url) { toast('เลือกไฟล์หรือใส่ลิงก์อย่างใดอย่างหนึ่ง', true); return false; }
+        var name = v.name || (file && file.name) || '';
+        if (!name) { toast('กรุณาใส่ชื่อเอกสาร', true); return false; }
+        if (!file) return api('addProjectDoc', { project_id: S.projId, name: name, type: v.type, url: v.url }).then(function () { toast('เพิ่มเอกสารแล้ว'); go('project'); });
+        if (file.size > 5 * 1024 * 1024) { toast('ไฟล์ใหญ่เกิน 5 MB', true); return false; }
+        return new Promise(function (resolve, reject) {
+          var fr = new FileReader();
+          fr.onload = function () { resolve(String(fr.result).split(',')[1] || ''); };
+          fr.onerror = function () { reject(new Error('อ่านไฟล์ไม่ได้')); };
+          fr.readAsDataURL(file);
+        }).then(function (b64) {
+          return api('uploadProjectDoc', { project_id: S.projId, name: name, filename: file.name, type: v.type, mime: file.type, data_base64: b64 });
+        }).then(function () { toast('อัปโหลดแล้ว'); go('project'); });
+      }, 'เพิ่ม');
+  }
+  function pickExcel(cb) {
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv';
+    inp.onchange = function () {
+      var f = inp.files[0]; if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(fr.result), { type: 'array', cellDates: true });
+          cb(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: true }), f.name);
+        } catch (e) { toast('อ่านไฟล์ไม่ได้: ' + e.message, true); }
+      };
+      fr.readAsArrayBuffer(f);
+    };
+    inp.click();
+  }
+  function importMembers() {
+    var A = { name: ['ชื่อ', 'ชื่อ-สกุล', 'name'], position: ['ตำแหน่ง', 'position'], daily_wage: ['ค่าแรง/วัน', 'ค่าแรง', 'daily_wage'], days: ['จำนวนวัน', 'วัน', 'days'], note: ['หมายเหตุ', 'note'] };
+    pickExcel(function (raw) {
+      var rows = raw.map(function (r) {
+        var o = {};
+        Object.keys(A).forEach(function (k) {
+          var key = Object.keys(r).filter(function (h) { return A[k].indexOf(normHeader(h)) >= 0; })[0];
+          o[k] = key ? r[key] : '';
+        });
+        o.name = String(o.name).trim();
+        return o;
+      }).filter(function (o) { return o.name; });
+      if (!rows.length) { toast('ไม่พบแถวที่มีชื่อ (ต้องมีหัวคอลัมน์ "ชื่อ")', true); return; }
+      if (!confirm('นำเข้าทีมงาน ' + rows.length + ' คน?')) return;
+      api('importProjectMembers', { project_id: S.projId, rows: rows }).then(function () { toast('นำเข้าแล้ว ' + rows.length + ' คน'); go('project'); }).catch(handleErr);
+    });
+  }
+  function importProjectTx() {
+    pickExcel(function (raw, fname) {
+      var rows = raw.map(function (r) { var m = mapImportRow(r); m.errs = m.errs.filter(function (e) { return e.indexOf('ไม่พบงาน') < 0; }); return m; });
+      var ok = rows.filter(function (r) { return !r.errs.length; });
+      if (!ok.length) { toast('ไม่มีแถวที่ถูกต้อง (ตรวจคอลัมน์ วันที่/ประเภท/หมวด/จำนวนเงิน)', true); return; }
+      if (!confirm('นำเข้า ' + ok.length + ' รายการเข้าโครงการนี้' + (rows.length > ok.length ? ' (ข้าม ' + (rows.length - ok.length) + ' แถวที่ผิดพลาด)' : '') + '?')) return;
+      var payload = ok.map(function (r) { return { date: r.date, type: r.type, category: r.category, amount: r.amount, description: r.description, project_id: S.projId }; });
+      api('importTransactions', { rows: payload, filename: fname }).then(function () { toast('นำเข้าแล้ว ' + payload.length + ' รายการ'); go('project'); }).catch(handleErr);
+    });
+  }
+  function exportProject() {
+    if (!PD || typeof XLSX === 'undefined') return;
+    var p = PD.proj, pf = PD.profit;
+    var inc = num(pf.income != null ? pf.income : p.income), exp = num(pf.expense != null ? pf.expense : p.expense);
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ['โครงการ', p.name], ['ลูกค้า', p.customer || ''], ['เลขที่ PO', p.po_number || ''], ['สถานะ', p.status || ''],
+      ['มูลค่างาน', num(p.contract_value)], ['รายรับ', inc], ['ต้นทุน/ซื้อของ', exp], ['กำไร', inc - exp],
+      ['% Margin', pf.margin != null ? num(pf.margin) : num(p.margin)],
+      ['วันเข้า onsite', isoDate(p.onsite_start_date)], ['วันจบงาน', isoDate(p.end_date)]
+    ]), 'สรุป');
+    var tx = [['วันที่', 'ประเภท', 'หมวด', 'รายละเอียด', 'จำนวนเงิน']].concat(PD.txs.map(function (t) { return [isoDate(t.date), typeTh(t.type), t.category, t.description, num(t.amount)]; }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tx), 'รายรับ-จ่าย');
+    if (PD.members) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['ชื่อ', 'ตำแหน่ง', 'ค่าแรง/วัน', 'จำนวนวัน', 'รวม', 'หมายเหตุ']].concat(PD.members.map(function (m) { return [m.name, m.position, num(m.daily_wage), num(m.days), num(m.daily_wage) * num(m.days), m.note]; }))), 'ทีมงาน');
+    if (PD.docs) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['ชื่อเอกสาร', 'ประเภท', 'ลิงก์', 'วันที่เพิ่ม']].concat(PD.docs.map(function (d) { return [d.name, d.type, d.url, isoDate(d.created_at)]; }))), 'เอกสาร');
+    XLSX.writeFile(wb, 'โครงการ-' + String(p.name).replace(/[\\\/:*?"<>|]/g, '_') + '.xlsx');
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-open-proj],[data-pj-back],[data-pj-export],[data-pm-add],[data-pm-edit],[data-pm-del],[data-pm-import],[data-doc-add],[data-doc-del],[data-pj-addtx],[data-pj-import]');
+    if (!t) return;
+    e.preventDefault();
+    if (t.hasAttribute('data-open-proj')) return openProject(t.getAttribute('data-open-proj'));
+    if (t.hasAttribute('data-pj-back')) return go('projects');
+    if (t.hasAttribute('data-pj-export')) return exportProject();
+    if (t.hasAttribute('data-pm-add')) return openMemberForm();
+    if (t.hasAttribute('data-pm-edit')) { var id = t.getAttribute('data-pm-edit'); return openMemberForm(PD.members.filter(function (m) { return String(m.id) === id; })[0]); }
+    if (t.hasAttribute('data-pm-del')) {
+      if (!confirm('ลบรายชื่อนี้ออกจากโครงการ?')) return;
+      return api('deleteProjectMember', { id: t.getAttribute('data-pm-del') }).then(function () { toast('ลบแล้ว'); go('project'); }).catch(handleErr);
+    }
+    if (t.hasAttribute('data-pm-import')) return importMembers();
+    if (t.hasAttribute('data-doc-add')) return openDocForm();
+    if (t.hasAttribute('data-doc-del')) {
+      if (!confirm('ลบเอกสารนี้? ไฟล์ที่อัปโหลดไว้จะถูกย้ายไปถังขยะใน Drive')) return;
+      return api('deleteProjectDoc', { id: t.getAttribute('data-doc-del') }).then(function () { toast('ลบแล้ว'); go('project'); }).catch(handleErr);
+    }
+    if (t.hasAttribute('data-pj-addtx')) return openTxForm(null, { type: t.getAttribute('data-pj-addtx'), project_id: S.projId });
+    if (t.hasAttribute('data-pj-import')) return importProjectTx();
+  });
+
   // ---------- เหตุการณ์ (delegation) ----------
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-nav],[data-nav-go],[data-group],[data-edit-tx],[data-del-tx],[data-proj-detail],[data-edit-proj],#btn-add-tx,#btn-add-proj');
@@ -591,7 +800,7 @@
     if (t.hasAttribute('data-del-tx')) {
       var did = t.getAttribute('data-del-tx');
       if (!confirm('ลบรายการนี้? การลบไม่สามารถย้อนกลับได้')) return;
-      return api('deleteTransaction', { id: did }).then(function () { toast('ลบแล้ว'); loadTxList(); }).catch(handleErr);
+      return api('deleteTransaction', { id: did }).then(function () { toast('ลบแล้ว'); if (S.view === 'project') go('project'); else loadTxList(); }).catch(handleErr);
     }
     if (t.hasAttribute('data-proj-detail')) return openProjDetail(t.getAttribute('data-proj-detail'));
     if (t.hasAttribute('data-edit-proj')) {
