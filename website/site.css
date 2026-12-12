@@ -6,7 +6,7 @@ body { margin: 0; font-family: 'Sarabun', system-ui, sans-serif; color: var(--te
 a { text-decoration: none; color: inherit; }
 h1, h2, h3, .pf { font-family: 'Prompt', 'Sarabun', sans-serif; margin: 0; }
 img { max-width: 100%; display: block; }
-.wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+.wrap { max-width: none; margin: 0 auto; padding: 0 16px; }
 .sr { position: absolute; left: -999px; }
 
 header.top { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.96); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
