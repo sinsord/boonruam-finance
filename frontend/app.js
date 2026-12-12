@@ -699,7 +699,7 @@
   document.addEventListener('input', function (e) {
     var el = e.target;
     if (!el.matches || !el.matches('input[data-imgprev]')) return;
-    var box = el.parentNode.querySelector('.prev');
+    var box = el.closest('.field').querySelector('.prev');
     if (box) box.innerHTML = cmsPrev(el.value);
   });
   document.addEventListener('click', function (e) {
@@ -708,7 +708,7 @@
   });
   function cmsPrev(v) {
     v = String(v || '').trim();
-    if (!v) return '';
+    if (!v) return '<div class="prev-empty">ภาพตัวอย่าง<br>จะแสดงที่นี่</div>';
     if (!/^https?:\/\//i.test(v)) return '<div class="xs" style="color:#DC2626">ลิงก์ต้องขึ้นต้นด้วย https://</div>';
     return '<img class="prev-img" src="' + esc(driveImg(v)) + '" alt="ตัวอย่างรูป" data-zoom="' + esc(driveImg(v)) + '" onerror="this.outerHTML=\'<div class=&quot;xs&quot; style=&quot;color:#DC2626&quot;>โหลดรูปไม่ได้ — ถ้าเป็น Google Drive ให้ตรวจว่าแชร์เป็น “ทุกคนที่มีลิงก์” แล้ว</div>\'">';
   }
@@ -1308,7 +1308,7 @@
     if (t === 'checkbox') return '<div class="field full"><label class="chk"><input type="checkbox" name="' + k + '"' + (v !== false && v !== 'false' ? ' checked' : '') + '> ' + esc(f[1]) + '</label></div>';
     if (t === 'textarea') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><textarea id="' + id + '" name="' + k + '" rows="3">' + esc(v) + '</textarea></div>';
     var first = !/^image_url[2-5]$/.test(k);
-    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + (first ? ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span>' : '') + '</label><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '"><div class="prev">' + cmsPrev(v) + '</div>' + (first ? '<div class="hint">วางลิงก์จาก Google Drive หรือเว็บอื่นได้ (ต้องเปิดให้ทุกคนดูได้) · ชี้ ⓘ เพื่อดูวิธี · ใส่ได้สูงสุด 5 รูป เว็บไซต์จะเลื่อนรูปให้เอง' + '</div>' : '') + '</div>';
+    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + (first ? ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span>' : '') + '</label><div class="imgrow"><div class="imgcol"><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '">' + (first ? '<div class="hint">วางลิงก์จาก Google Drive หรือเว็บอื่นได้ (ต้องเปิดให้ทุกคนดูได้) · ชี้ ⓘ เพื่อดูวิธี · ใส่ได้สูงสุด 5 รูป เว็บไซต์จะเลื่อนรูปให้เอง' + '</div>' : '') + '</div><div class="prev slot">' + cmsPrev(v) + '</div></div></div>';
     var tip = f[3] ? ' <span class="tip" tabindex="0" role="img" aria-label="คำอธิบาย" data-tip="' + esc(f[3]) + '">ⓘ</span>' : '';
     return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + tip + '</label><input id="' + id + '" name="' + k + '" type="text" value="' + esc(v) + '"' + (f[4] ? ' placeholder="' + esc(f[4]) + '"' : '') + '></div>';
   }

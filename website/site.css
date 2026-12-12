@@ -125,3 +125,9 @@ form.f h2 { font-size: 22px; }
 .hero .ph .im { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; }
 .hero .ph .im.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .hero .ph .im { transition: none; } }
+
+/* จังหวะสไลด์ใหม่: อันเก่าจางออกก่อน แล้วอันใหม่ค่อยเลื่อนขึ้นมา (ไม่ซ้อนทับกันจนเบลอ) */
+.hero .slide { transform: translateY(10px); transition: opacity .28s ease, transform .28s ease, visibility 0s linear .28s; }
+.hero .slide.on { transform: none; transition: opacity .5s ease .3s, transform .5s ease .3s, visibility 0s; }
+.hero .ph .im { transition: opacity .9s ease; }
+@media (prefers-reduced-motion: reduce) { .hero .slide, .hero .slide.on { transform: none; transition: none; } }
