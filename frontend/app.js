@@ -1242,19 +1242,21 @@
 
   // ---------- เว็บไซต์ (CMS) ----------
   var CMS_TABS = {
-    banners: { label: 'แบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กด้านบน', 'text'], ['subtitle', 'คำอธิบาย', 'textarea'], ['cta_label', 'ข้อความปุ่ม', 'text'], ['cta_url', 'ลิงก์ปุ่ม (เช่น contact.html หรือ https://...)', 'url'], ['image_url', 'ลิงก์รูปภาพ (https://)', 'url'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    services: { label: 'บริการ', list: true, title: 'title', sub: 'chips', fields: [['title', 'ชื่อบริการ', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['chips', 'จุดเด่น (คั่นด้วยจุลภาค)', 'text'], ['image_url', 'ลิงก์รูปภาพ (https://)', 'url'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    posts: { label: 'ผลงาน/บทความ', list: true, title: 'title', sub: 'category', fields: [['title', 'ชื่อผลงาน/บทความ', 'text'], ['category', 'หมวด', 'text'], ['year', 'ปี', 'text'], ['image_url', 'ลิงก์รูปภาพ (https://)', 'url'], ['body', 'เนื้อหา', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    banners: { label: 'แบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กด้านบน', 'text'], ['subtitle', 'คำอธิบาย', 'textarea'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    services: { label: 'บริการ', list: true, title: 'title', sub: 'chips', fields: [['title', 'ชื่อบริการ', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['chips', 'จุดเด่น (คั่นด้วยจุลภาค)', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    posts: { label: 'ผลงาน/บทความ', list: true, title: 'title', sub: 'category', fields: [['title', 'ชื่อผลงาน/บทความ', 'text'], ['category', 'หมวด', 'text'], ['year', 'ปี', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['body', 'เนื้อหา', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     contact: { label: 'ข้อมูลติดต่อ', fields: [['address', 'ที่อยู่', 'textarea'], ['phone', 'โทรศัพท์', 'text'], ['line', 'LINE ID', 'text'], ['email', 'อีเมล', 'text'], ['hours', 'เวลาทำการ', 'text'], ['map_embed_url', 'ลิงก์ฝังแผนที่ (Google Maps Embed https://)', 'url']] },
     seo: { label: 'SEO', fields: [['title', 'ชื่อหน้า (title)', 'text'], ['description', 'คำอธิบาย (description)', 'textarea'], ['keywords', 'คำค้น (keywords)', 'text']] },
     messages: { label: 'ข้อความจากลูกค้า' }
   };
   var CMSD = { tab: 'banners', data: null, msgs: null };
+  var IMG_TIP = 'ใช้ Google Drive ได้: 1) อัปโหลดรูปขึ้น Drive 2) คลิกขวาที่ไฟล์ > แชร์ > การเข้าถึงทั่วไป เลือก "ทุกคนที่มีลิงก์" (สิทธิ์ ผู้ดู) 3) กด "คัดลอกลิงก์" แล้ววางที่นี่ได้เลย ระบบแปลงให้เอง. ถ้าไม่เปิดเป็นสาธารณะ รูปจะไม่ขึ้นบนเว็บไซต์. แนะนำรูปไม่เกิน 1 MB (กว้าง ~1600px) เพื่อให้เว็บโหลดเร็ว';
   function cmsField(f, v) {
     var k = f[0], t = f[2], id = 'cf-' + k;
     if (t === 'checkbox') return '<div class="field full"><label class="chk"><input type="checkbox" name="' + k + '"' + (v !== false && v !== 'false' ? ' checked' : '') + '> ' + esc(f[1]) + '</label></div>';
     if (t === 'textarea') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><textarea id="' + id + '" name="' + k + '" rows="3">' + esc(v) + '</textarea></div>';
-    return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><input id="' + id + '" name="' + k + '" type="' + (t === 'url' ? 'text' : 'text') + '" value="' + esc(v) + '"></div>';
+    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span></label><input id="' + id + '" name="' + k + '" type="text" inputmode="url" placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '"><div class="hint">วางลิงก์รูปได้ทั้งจาก Google Drive หรือเว็บอื่น (ต้องเป็นลิงก์ที่เปิดดูได้ทุกคน) — เอาเมาส์ชี้ ⓘ เพื่อดูวิธี</div></div>';
+    return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><input id="' + id + '" name="' + k + '" type="text" value="' + esc(v) + '"></div>';
   }
   function cmsRead(form, def) {
     var o = {};

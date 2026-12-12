@@ -356,3 +356,8 @@ table.rm th:first-child, table.rm td:first-child { text-align: left; font-weight
 .chk.sm { width: 20px; height: 20px; font-size: 12px; cursor: default; vertical-align: middle; }
 .na { color: #c6cfdb; }
 .rm-legend { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: #475569; align-items: center; margin: 4px 2px; }
+
+/* ไอคอนคำอธิบาย (tooltip) */
+.tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #e8eef7; color: #2E6BB8; font-size: 13px; cursor: help; vertical-align: middle; font-style: normal; }
+.tip::after { content: attr(data-tip); display: none; position: absolute; left: 0; top: 26px; z-index: 50; width: min(380px, 78vw); padding: 10px 12px; border-radius: 10px; background: #1E3A5F; color: #fff; font-size: 13px; font-weight: 400; line-height: 1.55; text-align: left; box-shadow: 0 8px 24px rgba(15, 30, 55, .25); white-space: normal; }
+.tip:hover::after, .tip:focus::after { display: block; }
