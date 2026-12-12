@@ -67,3 +67,5 @@ API ยังใช้รูปแบบเดิม `POST { idToken, action, pa
 - ติดตั้งบน dev แล้ว: migration `0004_perms_invites_receipts.sql` + Edge Function เวอร์ชันใหม่ (อัปโหลดใบเสร็จ, สถานะโครงการอัตโนมัติ/กำหนดเอง, เพิ่มผู้ใช้ด้วยลิงก์เชิญ, Role Matrix แก้ไขได้)
 - **ก่อนย้าย prod ต้องรัน `0003` และ `0004` แล้ว deploy function ใหม่บน prod** (ref `ixyuirsuhxvceqfewntg`)
 - dev กันเสิร์ชเอนจินด้วย `_headers` (X-Robots-Tag: noindex) ผูกตามชื่อโฮสต์ dev จึงไม่กระทบ prod
+
+**อัปเดต:** ติดตั้ง `0003` + `0004` และ Edge Function เวอร์ชันล่าสุดบน Supabase **prod** แล้ว (ระบบจริงบน main/GitHub Pages + Apps Script ยังไม่ถูกตัดมาใช้ prod)
