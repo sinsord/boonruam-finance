@@ -9,7 +9,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const out = (o: unknown) => new Response(JSON.stringify(o), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
 
 const SENSITIVE = 'เงินเดือน';
-type U = { line_user_id: string; display_name: string; picture_url: string; role: string; is_active: boolean; perms?: Record<string, Record<string, boolean>> };
+type U = { line_user_id: string; display_name: string; picture_url: string; role: string; is_active: boolean };
 class Fail extends Error { code?: string; constructor(m: string, code?: string) { super(m); this.code = code; } }
 
 // ---------- ตัวช่วย ----------
@@ -23,79 +23,7 @@ const must = <T = any>(r: { data: unknown; error: { message: string } | null }):
 const bkk = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Bangkok' }).replace(' ', 'T');
 const isOwnerOrAcc = (u: U) => u.role === 'owner' || u.role === 'accountant';
 function need(u: U, roles: string[]) { if (!roles.includes(u.role)) throw new Fail('สิทธิ์ไม่พอสำหรับการทำรายการนี้'); }
-const ROLES = ['owner', 'accountant', 'staff', 'viewer'];
-
-// ---------- สิทธิ์ตาม Role Matrix (เจ้าของแก้ได้ที่เมนู "สิทธิ์การเข้าถึง") ----------
-// เมนู → การกระทำที่มีในเมนูนั้น  (เมนู "ผู้ใช้" และ "โควต้า" เป็นของเจ้าของเท่านั้น ไม่อยู่ในตาราง)
-const MENU_ACTS: Record<string, string[]> = {
-  dashboard: ['view', 'export'],
-  tx: ['view', 'add', 'edit', 'delete', 'import', 'export'],
-  projects: ['view', 'add', 'edit', 'delete', 'import', 'export'],
-  docs: ['view', 'add', 'delete'],
-  audit: ['view', 'export'],
-  cms: ['view', 'edit'],
-};
-type PermMap = Record<string, Record<string, Record<string, boolean>>>;
-const on = (...a: string[]) => Object.fromEntries(a.map((x) => [x, true]));
-const DEFAULT_PERMS: PermMap = {
-  accountant: { dashboard: on('view', 'export'), tx: on('view', 'add', 'edit', 'delete', 'import', 'export'), projects: on('view', 'add', 'edit', 'delete', 'import', 'export'), docs: on('view', 'add', 'delete'), audit: on('view', 'export'), cms: on('view', 'edit') },
-  staff: { dashboard: on('view', 'export'), tx: on('view', 'add', 'export'), projects: on('view', 'export'), docs: on('view', 'add'), audit: {}, cms: {} },
-  viewer: { dashboard: on('view', 'export'), tx: on('view', 'export'), projects: on('view', 'export'), docs: on('view'), audit: {}, cms: {} },
-};
-async function loadPerms(): Promise<PermMap> {
-  const q = await db.from('app_settings').select('value').eq('key', 'permissions').maybeSingle();
-  const saved = (q.error ? null : (q.data as { value: PermMap } | null)?.value) || {};
-  const out: PermMap = {};
-  for (const role of ROLES.slice(1)) {
-    out[role] = {};
-    for (const m of Object.keys(MENU_ACTS)) {
-      out[role][m] = {};
-      for (const a of MENU_ACTS[m]) out[role][m][a] = (saved[role]?.[m]?.[a] ?? DEFAULT_PERMS[role][m]?.[a]) === true;
-    }
-  }
-  return out;
-}
-const ownerPerms = () => Object.fromEntries(Object.entries(MENU_ACTS).map(([m, as]) => [m, Object.fromEntries(as.map((a) => [a, true]))]));
-function allow(u: U, menu: string, act: string) { if (u.role !== 'owner' && !u.perms?.[menu]?.[act]) throw new Fail('สิทธิ์ไม่พอสำหรับการทำรายการนี้'); }
-const publicUser = (u: U) => ({ id: u.line_user_id, name: u.display_name, picture: u.picture_url, role: u.role, perms: u.role === 'owner' ? ownerPerms() : (u.perms || {}) });
-
-// ---------- ไฟล์แนบ (ใบเสร็จ/เอกสารโครงการ): จำกัดชนิด ขนาด และพื้นที่รวม ----------
-const IMG_MIMES: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
-const RECEIPT_MIMES: Record<string, string> = { 'application/pdf': '.pdf', ...IMG_MIMES };
-const DOC_MIMES: Record<string, string> = {
-  ...RECEIPT_MIMES, 'application/msword': '.doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
-  'application/vnd.ms-excel': '.xls', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
-};
-const MAX_RECEIPT = 3 * 1024 * 1024, MAX_DOC = 5 * 1024 * 1024;
-const STORAGE_SOFT_LIMIT = 900 * 1024 * 1024; // เพดานฟรี 1 GB — กันไว้ที่ 90%
-const MAGIC: Record<string, number[]> = { 'application/pdf': [0x25, 0x50, 0x44, 0x46], 'image/jpeg': [0xff, 0xd8, 0xff], 'image/png': [0x89, 0x50, 0x4e, 0x47] };
-async function storeFile(dir: string, f: unknown, mimes: Record<string, string>, maxBytes: number): Promise<string> {
-  const x = (f || {}) as Record<string, unknown>;
-  if (!x.data_base64) throw new Fail('ไม่มีไฟล์');
-  const mime = str(x.mime, 100).toLowerCase(), ext = mimes[mime];
-  if (!ext) throw new Fail('ชนิดไฟล์ไม่รองรับ (รองรับ ' + [...new Set(Object.values(mimes))].join(' ') + ')');
-  let bytes: Uint8Array;
-  try { bytes = Uint8Array.from(atob(String(x.data_base64)), (c) => c.charCodeAt(0)); } catch { throw new Fail('ไฟล์ไม่ถูกต้อง'); }
-  if (!bytes.length) throw new Fail('ไฟล์ว่างเปล่า');
-  if (bytes.length > maxBytes) throw new Fail('ไฟล์ใหญ่เกินกำหนด (สูงสุด ' + Math.round(maxBytes / 1048576) + ' MB)');
-  const mg = MAGIC[mime];
-  if (mg && !mg.every((b, i) => bytes[i] === b)) throw new Fail('เนื้อไฟล์ไม่ตรงกับชนิดไฟล์');
-  const us = await db.rpc('usage_stats');
-  if (!us.error && us.data && Number((us.data as { storage_bytes: number }).storage_bytes) + bytes.length > STORAGE_SOFT_LIMIT) throw new Fail('พื้นที่เก็บไฟล์ใกล้เต็มโควต้าฟรี ไม่สามารถอัปโหลดเพิ่มได้ กรุณาแจ้งเจ้าของระบบ');
-  const path = `${dir}/${crypto.randomUUID()}${ext}`; // ชื่อจริงของไฟล์เก็บที่ตาราง (key ใน Storage ไม่รับภาษาไทย)
-  const up = await db.storage.from('project-docs').upload(path, bytes, { contentType: mime });
-  if (up.error) throw new Fail('อัปโหลดไม่สำเร็จ: ' + up.error.message);
-  return path;
-}
-async function signPaths(paths: string[]) {
-  const signed: Record<string, string> = {}, uniq = [...new Set(paths.filter(Boolean))];
-  if (uniq.length) {
-    const s = await db.storage.from('project-docs').createSignedUrls(uniq, 21600);
-    (s.data || []).forEach((d: { path?: string; signedUrl?: string }) => { if (d.path && d.signedUrl) signed[d.path] = d.signedUrl; });
-  }
-  return signed;
-}
-const rmFile = async (path: string) => { if (path) await db.storage.from('project-docs').remove([path]); };
+const publicUser = (u: U) => ({ id: u.line_user_id, name: u.display_name, picture: u.picture_url, role: u.role });
 
 // Supabase จำกัด 1,000 แถวต่อคำขอ — ดึงทีละหน้า
 // deno-lint-ignore no-explicit-any
@@ -123,7 +51,7 @@ async function verifyLine(idToken: string) {
   const p = await r.json();
   return { userId: p.sub as string, name: (p.name || '') as string, picture: (p.picture || '') as string };
 }
-async function resolveUser(line: { userId: string; name: string; picture: string }, invite = ''): Promise<U | null> {
+async function resolveUser(line: { userId: string; name: string; picture: string }): Promise<U | null> {
   const ex = must<U | null>(await db.from('users').select('*').eq('line_user_id', line.userId).maybeSingle());
   if (ex) {
     const patch: Record<string, string> = {};
@@ -132,18 +60,7 @@ async function resolveUser(line: { userId: string; name: string; picture: string
     if (Object.keys(patch).length) await db.from('users').update(patch).eq('line_user_id', ex.line_user_id);
     return ex.is_active ? { ...ex, ...patch } : null;
   }
-  // ผูกบัญชีที่เจ้าของสร้างไว้ล่วงหน้า ผ่านลิงก์เชิญ (ใช้ได้ครั้งเดียว หมดอายุ 7 วัน)
-  if (invite) {
-    const pend = must<(U & { full_name: string; phone: string; note: string; invite_expires: string }) | null>(await db.from('users').select('*').eq('invite_token', invite).like('line_user_id', 'inv\\_%').maybeSingle());
-    if (pend && pend.invite_expires && new Date(pend.invite_expires) > new Date()) {
-      const linked = { line_user_id: line.userId, display_name: line.name || pend.display_name, picture_url: line.picture, role: pend.role, is_active: pend.is_active, full_name: pend.full_name, phone: pend.phone, note: pend.note };
-      must(await db.from('users').delete().eq('line_user_id', pend.line_user_id));
-      must(await db.from('users').insert(linked));
-      await audit(linked, 'linkuser', 'user', line.userId, 'ผูก LINE ผ่านลิงก์เชิญ (' + (pend.full_name || pend.display_name) + ')');
-      return linked.is_active ? linked : null;
-    }
-  }
-  const { count } = await db.from('users').select('line_user_id', { count: 'exact', head: true }).eq('is_active', true).not('line_user_id', 'like', 'inv\\_%');
+  const { count } = await db.from('users').select('line_user_id', { count: 'exact', head: true }).eq('is_active', true);
   if (!count) {
     const owner = { line_user_id: line.userId, display_name: line.name || 'เจ้าของระบบ', picture_url: line.picture, role: 'owner', is_active: true };
     must(await db.from('users').insert(owner));
@@ -155,14 +72,14 @@ async function resolveUser(line: { userId: string; name: string; picture: string
 }
 
 // ---------- รายการรับ-จ่าย ----------
-type Tx = { id: string; date: string; type: string; category: string; amount: number; description: string; project_id: string | null; receipt_url: string; receipt_path: string; created_by: string };
+type Tx = { id: string; date: string; type: string; category: string; amount: number; description: string; project_id: string | null; receipt_url: string; created_by: string };
 // deno-lint-ignore no-explicit-any
 function txScope(q: any, u: U) {
   if (!isOwnerOrAcc(u)) q = q.neq('category', SENSITIVE);
   if (u.role === 'staff') q = q.eq('type', 'expense');
   return q;
 }
-const txOut = (t: Tx, signed: Record<string, string> = {}) => ({ id: t.id, date: dstr(t.date), type: t.type, category: t.category, amount: Number(t.amount) || 0, description: t.description, project_id: t.project_id || '', receipt_url: t.receipt_path ? (signed[t.receipt_path] || '') : t.receipt_url, has_receipt: !!(t.receipt_path || t.receipt_url), created_by: t.created_by });
+const txOut = (t: Tx) => ({ id: t.id, date: dstr(t.date), type: t.type, category: t.category, amount: Number(t.amount) || 0, description: t.description, project_id: t.project_id || '', receipt_url: t.receipt_url, created_by: t.created_by });
 
 async function listTransactions(p: Record<string, unknown>, u: U) {
   const rows = await fetchAll<Tx>((a, b) => {
@@ -175,51 +92,39 @@ async function listTransactions(p: Record<string, unknown>, u: U) {
     if (p.q) q = q.ilike('description', '%' + String(p.q).replace(/[%_,()]/g, ' ') + '%');
     return q.order('date', { ascending: false }).order('id').range(a, b);
   });
-  const signed = await signPaths(rows.map((r) => r.receipt_path));
-  return rows.map((t) => txOut(t, signed));
+  return rows.map(txOut);
 }
 async function addTransaction(p: Record<string, unknown>, u: U) {
-  allow(u, 'tx', 'add');
   if (u.role === 'staff' && p.type !== 'expense') throw new Fail('พนักงานบันทึกได้เฉพาะรายจ่าย');
+  need(u, ['owner', 'accountant', 'staff']);
   if (p.type !== 'income' && p.type !== 'expense') throw new Fail('ประเภทไม่ถูกต้อง');
   const date = dateOrNull(p.date); if (!date) throw new Fail('วันที่ไม่ถูกต้อง');
-  if (!isOwnerOrAcc(u) && str(p.category) === SENSITIVE) throw new Fail('สิทธิ์ไม่พอสำหรับการทำรายการนี้');
+  if (u.role === 'staff' && str(p.category) === SENSITIVE) throw new Fail('สิทธิ์ไม่พอสำหรับการทำรายการนี้');
   const id = uid('tx');
-  const receipt_path = p.receipt ? await storeFile('receipts/' + id, p.receipt, RECEIPT_MIMES, MAX_RECEIPT) : '';
-  const ins = await db.from('transactions').insert({ id, date, type: p.type, category: str(p.category, 120), amount: num(p.amount), description: str(p.description, 1000), project_id: p.project_id || null, receipt_url: str(p.receipt_url, 1000), receipt_path, created_by: u.display_name });
-  if (ins.error) { await rmFile(receipt_path); throw new Fail(ins.error.message); }
+  must(await db.from('transactions').insert({ id, date, type: p.type, category: str(p.category, 120), amount: num(p.amount), description: str(p.description, 1000), project_id: p.project_id || null, receipt_url: str(p.receipt_url, 1000), created_by: u.display_name }));
   await audit(u, 'add', 'transaction', id, (p.type === 'income' ? 'รับ ' : 'จ่าย ') + str(p.category, 120) + ' ' + num(p.amount) + ' บาท');
   return { id };
 }
 async function updateTransaction(p: Record<string, unknown>, u: U) {
-  allow(u, 'tx', 'edit');
-  if (!isOwnerOrAcc(u) && str(p.category) === SENSITIVE) throw new Fail('สิทธิ์ไม่พอสำหรับการทำรายการนี้');
+  need(u, ['owner', 'accountant']);
   const patch: Record<string, unknown> = {};
   for (const f of ['date', 'type', 'category', 'description', 'receipt_url']) if (p[f] !== undefined) patch[f] = f === 'date' ? dateOrNull(p[f]) : p[f];
   if (p.amount !== undefined) patch.amount = num(p.amount);
   if (p.project_id !== undefined) patch.project_id = p.project_id || null;
-  const old = must<{ receipt_path: string } | null>(await txScope(db.from('transactions').select('receipt_path'), u).eq('id', p.id).maybeSingle());
-  if (!old) throw new Fail('ไม่พบรายการ');
-  let newPath = '';
-  if (p.receipt) { newPath = await storeFile('receipts/' + p.id, p.receipt, RECEIPT_MIMES, MAX_RECEIPT); patch.receipt_path = newPath; patch.receipt_url = ''; }
-  else if (p.remove_receipt) { patch.receipt_path = ''; patch.receipt_url = ''; }
-  const r = await txScope(db.from('transactions').update(patch), u).eq('id', p.id).select('id');
-  if (r.error || !(r.data || []).length) { await rmFile(newPath); throw new Fail(r.error ? r.error.message : 'ไม่พบรายการ'); }
-  if (old.receipt_path && (newPath || p.remove_receipt)) await rmFile(old.receipt_path);
+  const r = must<unknown[]>(await db.from('transactions').update(patch).eq('id', p.id).select('id'));
+  if (!r.length) throw new Fail('ไม่พบรายการ');
   await audit(u, 'update', 'transaction', String(p.id), 'แก้ไขรายการ');
   return { id: p.id };
 }
 async function deleteTransaction(p: Record<string, unknown>, u: U) {
-  allow(u, 'tx', 'delete');
-  const r = must<{ receipt_path: string }[]>(await txScope(db.from('transactions').delete(), u).eq('id', p.id).select('receipt_path'));
+  need(u, ['owner', 'accountant']);
+  const r = must<unknown[]>(await db.from('transactions').delete().eq('id', p.id).select('id'));
   if (!r.length) throw new Fail('ไม่พบรายการ');
-  await rmFile(r[0].receipt_path);
   await audit(u, 'delete', 'transaction', String(p.id), 'ลบรายการ');
   return { id: p.id };
 }
 async function importTransactions(p: Record<string, unknown>, u: U) {
-  allow(u, 'tx', 'import');
-  if (!isOwnerOrAcc(u)) p = { ...p, rows: ((p.rows as Record<string, unknown>[]) || []).filter((r) => r.category !== SENSITIVE && r.type !== 'income') };
+  need(u, ['owner', 'accountant']);
   const rows = ((p.rows as Record<string, unknown>[]) || []).filter((r) => dateOrNull(r.date) && r.amount);
   if (rows.length > 2000) throw new Fail('นำเข้าได้ครั้งละไม่เกิน 2,000 แถว');
   const batch = uid('imp');
@@ -233,7 +138,7 @@ async function importTransactions(p: Record<string, unknown>, u: U) {
 }
 
 // ---------- โครงการ ----------
-type Pj = { id: string; name: string; customer: string; po_number: string; contract_value: number; status: string; onsite_start_date: string | null; end_date: string | null; start_date: string | null; status_mode: string; po_file_url: string; note: string };
+type Pj = { id: string; name: string; customer: string; po_number: string; contract_value: number; status: string; onsite_start_date: string | null; end_date: string | null; start_date: string | null };
 type Agg = { income: number; expense: number; byCat: Record<string, number> };
 async function profitMap() {
   const rows = await fetchAll<{ project_id: string; type: string; category: string; amount: number }>((a, b) =>
@@ -255,49 +160,26 @@ async function listProjects() {
   const m = await profitMap();
   return projects.map((p) => {
     const f = pf(p.id, m[p.id]);
-    return { id: p.id, name: p.name, customer: p.customer, po_number: p.po_number, contract_value: Number(p.contract_value) || 0, status: p.status, onsite_start_date: dstr(p.onsite_start_date), end_date: dstr(p.end_date), start_date: dstr(p.start_date), status_mode: p.status_mode || 'auto', po_file_url: p.po_file_url || '', note: p.note || '', income: f.income, expense: f.expense, profit: f.profit, margin: f.margin };
+    return { id: p.id, name: p.name, customer: p.customer, po_number: p.po_number, contract_value: Number(p.contract_value) || 0, status: p.status, onsite_start_date: dstr(p.onsite_start_date), end_date: dstr(p.end_date), start_date: dstr(p.start_date), income: f.income, expense: f.expense, profit: f.profit, margin: f.margin };
   });
 }
 async function projectProfit(id: string) { return pf(id, (await profitMap())[id]); }
-// สถานะโครงการ: อัตโนมัติ (คำนวณจากเอกสารที่อัปโหลด) หรือผู้ดูแลกำหนดเอง
-const DT = { onsite: 'รูปหน้างาน (Onsite)', done: 'รูปงานเสร็จ', receipt: 'ใบเสร็จรับเงิน', taxinv: 'ใบกำกับภาษี' };
-async function autoStatus(projectId: string, u: { display_name: string }) {
-  const pj = must<{ status: string; status_mode: string } | null>(await db.from('projects').select('status,status_mode').eq('id', projectId).maybeSingle());
-  if (!pj || pj.status_mode !== 'auto' || pj.status === 'ยกเลิก') return;
-  const types = new Set(must<{ type: string }[]>(await db.from('project_docs').select('type').eq('project_id', projectId)).map((d) => d.type));
-  let st = '';
-  if (types.has(DT.receipt) && types.has(DT.taxinv)) st = 'จบงาน';
-  else if (types.has(DT.done)) st = 'เสร็จสิ้น';
-  else if (types.has(DT.onsite)) st = 'กำลังดำเนินการ';
-  else if (types.has('PO') || types.has('ใบเสนอราคา')) st = 'รอดำเนินการ';
-  if (st && st !== pj.status) {
-    must(await db.from('projects').update({ status: st }).eq('id', projectId));
-    await audit(u, 'autostatus', 'project', projectId, pj.status + ' → ' + st + ' (อัตโนมัติจากเอกสาร)');
-  }
-}
 async function addProject(p: Record<string, unknown>, u: U) {
-  allow(u, 'projects', 'add');
+  need(u, ['owner', 'accountant']);
   if (!str(p.name).trim()) throw new Fail('กรุณาใส่ชื่องาน');
   const id = uid('prj');
-  const mode = p.status_mode === 'manual' ? 'manual' : 'auto';
-  must(await db.from('projects').insert({ id, status_mode: mode, name: str(p.name, 200), customer: str(p.customer, 200), po_number: str(p.po_number, 100), contract_value: num(p.contract_value), status: mode === 'manual' ? str(p.status || 'รอดำเนินการ', 50) : 'รอดำเนินการ', onsite_start_date: dateOrNull(p.onsite_start_date), end_date: dateOrNull(p.end_date), start_date: dateOrNull(p.start_date), note: str(p.note, 1000), po_file_url: str(p.po_file_url, 1000), created_by: u.display_name }));
+  must(await db.from('projects').insert({ id, name: str(p.name, 200), customer: str(p.customer, 200), po_number: str(p.po_number, 100), contract_value: num(p.contract_value), status: str(p.status || 'open', 50), onsite_start_date: dateOrNull(p.onsite_start_date), end_date: dateOrNull(p.end_date), start_date: dateOrNull(p.start_date), note: str(p.note, 1000), po_file_url: str(p.po_file_url, 1000), created_by: u.display_name }));
   await audit(u, 'add', 'project', id, 'สร้างงาน ' + str(p.name, 200));
   return { id };
 }
 async function updateProject(p: Record<string, unknown>, u: U) {
-  allow(u, 'projects', 'edit');
+  need(u, ['owner', 'accountant']);
   const patch: Record<string, unknown> = {};
-  for (const f of ['name', 'customer', 'po_number', 'note', 'po_file_url']) if (p[f] !== undefined) patch[f] = str(p[f], 1000);
-  if (p.status_mode === 'auto' || p.status_mode === 'manual') patch.status_mode = p.status_mode;
-  const cur = must<{ status_mode: string } | null>(await db.from('projects').select('status_mode').eq('id', p.id).maybeSingle());
-  if (!cur) throw new Fail('ไม่พบงาน');
-  const mode = (patch.status_mode as string) || cur.status_mode;
-  if (p.status !== undefined && mode === 'manual') patch.status = str(p.status, 50); // โหมดอัตโนมัติไม่รับสถานะที่ส่งมาเอง
+  for (const f of ['name', 'customer', 'po_number', 'status', 'note', 'po_file_url']) if (p[f] !== undefined) patch[f] = str(p[f], 1000);
   if (p.contract_value !== undefined) patch.contract_value = num(p.contract_value);
   for (const f of ['onsite_start_date', 'end_date', 'start_date']) if (p[f] !== undefined) patch[f] = dateOrNull(p[f]);
   const r = must<unknown[]>(await db.from('projects').update(patch).eq('id', p.id).select('id'));
   if (!r.length) throw new Fail('ไม่พบงาน');
-  if (mode === 'auto') await autoStatus(String(p.id), u);
   await audit(u, 'update', 'project', String(p.id), 'แก้ไขงาน');
   return { id: p.id };
 }
@@ -318,15 +200,17 @@ async function listMembers(p: Record<string, unknown>) {
 }
 async function listDocs(p: Record<string, unknown>) {
   const rows = await fetchAll<{ id: string; file_path: string; url: string }>((a, b) => { let q = db.from('project_docs').select('*'); if (p.project_id) q = q.eq('project_id', p.project_id); return q.order('created_at').order('id').range(a, b); });
-  const signed = await signPaths(rows.map((r) => r.file_path));
+  const paths = rows.filter((r) => r.file_path).map((r) => r.file_path);
+  const signed: Record<string, string> = {};
+  if (paths.length) {
+    const s = await db.storage.from('project-docs').createSignedUrls(paths, 21600);
+    (s.data || []).forEach((d) => { if (d.path && d.signedUrl) signed[d.path] = d.signedUrl; });
+  }
   return rows.map((r) => ({ ...r, url: r.file_path ? (signed[r.file_path] || '') : r.url }));
 }
 async function projectExt(action: string, p: Record<string, unknown>, u: U): Promise<unknown> {
-  const need_: Record<string, [string, string]> = {
-    listProjectMembers: ['projects', 'view'], addProjectMember: ['projects', 'edit'], updateProjectMember: ['projects', 'edit'], deleteProjectMember: ['projects', 'delete'], importProjectMembers: ['projects', 'import'],
-    listProjectDocs: ['docs', 'view'], addProjectDoc: ['docs', 'add'], uploadProjectDoc: ['docs', 'add'], deleteProjectDoc: ['docs', 'delete'],
-  };
-  if (need_[action]) allow(u, need_[action][0], need_[action][1]);
+  const write = ['addProjectMember', 'updateProjectMember', 'deleteProjectMember', 'importProjectMembers', 'addProjectDoc', 'uploadProjectDoc', 'deleteProjectDoc'];
+  if (write.includes(action)) need(u, ['owner', 'accountant']);
   switch (action) {
     case 'listProjectMembers': return await listMembers(p);
     case 'listProjectDocs': return await listDocs(p);
@@ -361,27 +245,26 @@ async function projectExt(action: string, p: Record<string, unknown>, u: U): Pro
       if (!/^https?:\/\//i.test(url)) throw new Fail('ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://');
       const id = uid('pd');
       must(await db.from('project_docs').insert({ id, project_id: p.project_id, name, type: str(p.type, 60), url, created_by: u.display_name }));
-      await audit(u, action, 'project', String(p.project_id), name);
-      await autoStatus(String(p.project_id), u); return { id, url };
+      await audit(u, action, 'project', String(p.project_id), name); return { id, url };
     }
     case 'uploadProjectDoc': {
       await requireProject(p.project_id);
-      const type = str(p.type, 60);
-      // รูปหน้างาน/รูปงานเสร็จ ต้องเป็นไฟล์รูปจริง (กันสถานะอัตโนมัติถูกหลอกด้วยไฟล์อื่น)
-      const mimes = type === DT.onsite || type === DT.done ? IMG_MIMES : DOC_MIMES;
-      const path = await storeFile(String(p.project_id), p, mimes, MAX_DOC);
-      const id = uid('pd'), name = str(p.name || p.filename, 200);
-      const ins = await db.from('project_docs').insert({ id, project_id: p.project_id, name, type, file_path: path, created_by: u.display_name });
-      if (ins.error) { await rmFile(path); throw new Fail(ins.error.message); }
-      await audit(u, 'addProjectDoc', 'project', String(p.project_id), name);
-      await autoStatus(String(p.project_id), u); return { id };
+      if (!p.data_base64) throw new Fail('ไม่มีไฟล์');
+      const bytes = Uint8Array.from(atob(String(p.data_base64)), (c) => c.charCodeAt(0));
+      if (bytes.length > 8 * 1024 * 1024) throw new Fail('ไฟล์ใหญ่เกินไป (สูงสุด 8 MB)');
+      const fname = str(p.filename || p.name, 150), ext = (fname.match(/\.[A-Za-z0-9]{1,8}$/) || [''])[0];
+      const path = `${p.project_id}/${crypto.randomUUID()}${ext}`; // ชื่อจริงเก็บเป็นชื่อเอกสาร (Storage ไม่รับบางอักขระ/ภาษาไทยใน key)
+      const up = await db.storage.from('project-docs').upload(path, bytes, { contentType: str(p.mime, 100) || 'application/octet-stream' });
+      if (up.error) throw new Fail('อัปโหลดไม่สำเร็จ: ' + up.error.message);
+      const id = uid('pd'), name = str(p.name || fname, 200);
+      must(await db.from('project_docs').insert({ id, project_id: p.project_id, name, type: str(p.type, 60), file_path: path, created_by: u.display_name }));
+      await audit(u, 'addProjectDoc', 'project', String(p.project_id), name); return { id };
     }
     case 'deleteProjectDoc': {
       const r = must<{ project_id: string; file_path: string }[]>(await db.from('project_docs').delete().eq('id', p.id).select('project_id,file_path'));
       if (!r.length) throw new Fail('ไม่พบเอกสาร');
-      await rmFile(r[0].file_path);
-      await audit(u, action, 'project', r[0].project_id, String(p.id));
-      await autoStatus(r[0].project_id, u); return { id: p.id };
+      if (r[0].file_path) await db.storage.from('project-docs').remove([r[0].file_path]);
+      await audit(u, action, 'project', r[0].project_id, String(p.id)); return { id: p.id };
     }
   }
   throw new Fail('ไม่รู้จักคำสั่ง: ' + action);
@@ -431,7 +314,7 @@ async function submitContact(p: Record<string, unknown>) {
   return { sent: true };
 }
 async function websiteExt(action: string, p: Record<string, unknown>, u: U): Promise<unknown> {
-  allow(u, 'cms', action === 'getSiteContentAdmin' || action === 'listContactMessages' ? 'view' : 'edit');
+  need(u, ['owner', 'accountant']);
   switch (action) {
     case 'getSiteContentAdmin': return await siteContent(false);
     case 'listContactMessages': return must(await db.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(200));
@@ -451,68 +334,17 @@ async function route(action: string, p: Record<string, unknown>, u: U): Promise<
     case 'me': return { user: publicUser(u) };
     case 'listCategories': return must(await db.from('categories').select('id,name,type').order('id'));
     case 'listProjects': return await listProjects();
-    case 'getProjectProfit': allow(u, 'projects', 'view'); return await projectProfit(String(p.project_id));
-    case 'listTransactions': allow(u, 'tx', 'view'); return await listTransactions(p, u);
-    case 'getDashboard': allow(u, 'dashboard', 'view'); return await dashboard(p, u);
-    case 'getPermissions': need(u, ['owner']); return { menus: MENU_ACTS, perms: await loadPerms() };
-    case 'savePermissions': {
-      need(u, ['owner']);
-      const role = String(p.role);
-      if (!ROLES.slice(1).includes(role)) throw new Fail('บทบาทนี้แก้สิทธิ์ไม่ได้');
-      const incoming = (p.perms || {}) as Record<string, Record<string, unknown>>;
-      const cur = await loadPerms(), next: Record<string, Record<string, boolean>> = {};
-      for (const m of Object.keys(MENU_ACTS)) { next[m] = {}; for (const a of MENU_ACTS[m]) next[m][a] = incoming[m]?.[a] === true; }
-      cur[role] = next;
-      must(await db.from('app_settings').upsert({ key: 'permissions', value: cur, updated_at: new Date().toISOString(), updated_by: u.display_name }));
-      await audit(u, 'saveperms', 'role', role, 'แก้ Role Matrix ของบทบาท ' + role);
-      return { role };
-    }
-    case 'addUser': {
-      need(u, ['owner']);
-      const full = str(p.full_name, 120).trim(); if (!full) throw new Fail('กรุณาใส่ชื่อ-นามสกุล');
-      if (!ROLES.includes(String(p.role))) throw new Fail('บทบาทไม่ถูกต้อง');
-      const id = 'inv_' + crypto.randomUUID().replace(/-/g, '').slice(0, 10), token = crypto.randomUUID().replace(/-/g, '');
-      const expires = new Date(Date.now() + 7 * 86400000).toISOString();
-      must(await db.from('users').insert({ line_user_id: id, display_name: str(p.display_name, 120).trim() || full, role: p.role, is_active: true, full_name: full, phone: str(p.phone, 40), note: str(p.note, 300), invite_token: token, invite_expires: expires }));
-      await audit(u, 'adduser', 'user', id, 'สร้างบัญชี ' + full + ' (' + p.role + ')');
-      return { id, token, expires };
-    }
-    case 'regenInvite': {
-      need(u, ['owner']);
-      const token = crypto.randomUUID().replace(/-/g, ''), expires = new Date(Date.now() + 7 * 86400000).toISOString();
-      const r = must<unknown[]>(await db.from('users').update({ invite_token: token, invite_expires: expires }).eq('line_user_id', p.user_id).like('line_user_id', 'inv\\_%').select('line_user_id'));
-      if (!r.length) throw new Fail('ไม่พบบัญชีที่รอผูก LINE');
-      return { token, expires };
-    }
-    case 'deleteUser': {
-      need(u, ['owner']);
-      const r = must<unknown[]>(await db.from('users').delete().eq('line_user_id', p.user_id).like('line_user_id', 'inv\\_%').select('line_user_id'));
-      if (!r.length) throw new Fail('ลบได้เฉพาะบัญชีที่ยังรอผูก LINE');
-      await audit(u, 'deleteuser', 'user', String(p.user_id), 'ลบบัญชีที่รอผูก LINE'); return { id: p.user_id };
-    }
+    case 'getProjectProfit': return await projectProfit(String(p.project_id));
+    case 'listTransactions': return await listTransactions(p, u);
+    case 'getDashboard': return await dashboard(p, u);
     case 'listAudit': {
-      allow(u, 'audit', 'view');
+      need(u, ['owner', 'accountant']);
       const rows = must<{ ts: string; user_name: string; action: string; entity: string; entity_id: string; detail: string }[]>(await db.from('audit_log').select('*').order('id', { ascending: false }).limit(200));
       return rows.map((r) => ({ timestamp: bkk(r.ts), user: r.user_name, action: r.action, entity: r.entity, entity_id: r.entity_id, detail: r.detail }));
     }
     case 'listUsers': {
       need(u, ['owner']);
-      return must<(U & { full_name: string; phone: string; note: string; invite_token: string | null; invite_expires: string | null })[]>(await db.from('users').select('*').order('created_at')).map((x) => {
-        const linked = !x.line_user_id.startsWith('inv_');
-        return { id: x.line_user_id, name: x.display_name, picture: x.picture_url, role: x.role, active: x.is_active, linked, full_name: x.full_name, phone: x.phone, note: x.note,
-          invite_token: linked ? '' : (x.invite_token || ''), invite_expired: !linked && !!x.invite_expires && new Date(x.invite_expires) < new Date() };
-      });
-    }
-    case 'getUsage': {
-      need(u, ['owner']);
-      const s = must<{ db_bytes: number; storage_bytes: number; storage_files: number }>(await db.rpc('usage_stats'));
-      const rows: Record<string, number> = {};
-      for (const t of ['users', 'projects', 'transactions', 'audit_log', 'project_members', 'project_docs', 'contact_messages', 'import_batches']) {
-        const r = await db.from(t).select('*', { count: 'exact', head: true });
-        if (r.error) throw new Fail(r.error.message);
-        rows[t] = r.count || 0;
-      }
-      return { db_bytes: Number(s.db_bytes), storage_bytes: Number(s.storage_bytes), storage_files: Number(s.storage_files), rows };
+      return must<U[]>(await db.from('users').select('*').order('created_at')).map((x) => ({ id: x.line_user_id, name: x.display_name, picture: x.picture_url, role: x.role, active: x.is_active }));
     }
     case 'addTransaction': return await addTransaction(p, u);
     case 'updateTransaction': return await updateTransaction(p, u);
@@ -537,17 +369,16 @@ async function route(action: string, p: Record<string, unknown>, u: U): Promise<
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   try {
-    let action = '', payload: Record<string, unknown> = {}, idToken = '', invite = '';
+    let action = '', payload: Record<string, unknown> = {}, idToken = '';
     if (req.method === 'GET') action = new URL(req.url).searchParams.get('action') || '';
-    else { const b = JSON.parse(await req.text()); action = b.action; payload = b.payload || {}; idToken = b.idToken; invite = str(b.invite, 64); }
+    else { const b = JSON.parse(await req.text()); action = b.action; payload = b.payload || {}; idToken = b.idToken; }
     if (action === 'getSiteContent') return out({ ok: true, data: await siteContent(true) });
     if (action === 'submitContact') return out({ ok: true, data: await submitContact(payload) });
     if (req.method === 'GET') return out({ ok: true, data: 'OK' });
     const line = await verifyLine(idToken);
     if (!line) return out({ ok: false, error: 'โทเคน LINE ไม่ถูกต้องหรือหมดอายุ' });
-    const user = await resolveUser(line, invite);
+    const user = await resolveUser(line);
     if (!user) return out({ ok: false, code: 'PENDING', error: 'บัญชีนี้ยังไม่ได้รับสิทธิ์ กรุณาแจ้งเจ้าของระบบให้เปิดใช้งาน' });
-    if (user.role !== 'owner') user.perms = (await loadPerms())[user.role];
     return out({ ok: true, me: publicUser(user), data: await route(action, payload, user) });
   } catch (e) {
     if (!(e instanceof Fail)) console.error(e);
