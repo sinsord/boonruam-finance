@@ -1,0 +1,5 @@
+# กันเสิร์ชเอนจินเก็บหน้า dev (ใส่ตามชื่อโฮสต์ จึงไม่กระทบ prod แม้ merge โค้ดเข้ามา)
+https://boonruam-web-dev.pages.dev/*
+  X-Robots-Tag: noindex, nofollow
+https://*.boonruam-web-dev.pages.dev/*
+  X-Robots-Tag: noindex, nofollow

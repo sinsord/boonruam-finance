@@ -17,7 +17,7 @@
   };
 
   var ROLE_TH = { owner: 'เจ้าของระบบ', accountant: 'ฝ่ายบัญชี', staff: 'พนักงาน', viewer: 'ผู้ดูข้อมูล' };
-  var STATUSES = ['รอดำเนินการ', 'กำลังดำเนินการ', 'เสร็จสิ้น', 'ยกเลิก'];
+  var STATUSES = ['รอดำเนินการ', 'กำลังดำเนินการ', 'เสร็จสิ้น', 'จบงาน', 'ยกเลิก'];
 
   // ---------- ตัวช่วย ----------
   function esc(v) {
@@ -54,8 +54,13 @@
     return id ? String(id) : '-';
   }
   function role() { return S.me ? S.me.role : 'viewer'; }
-  function isWriter() { return role() === 'owner' || role() === 'accountant'; }
-  function canAdd() { return isWriter() || role() === 'staff'; }
+  // สิทธิ์ตาม Role Matrix (แบ็กเอนด์ส่งมากับ me; เจ้าของได้ทุกอย่าง) — แบ็กเอนด์ตรวจซ้ำทุกครั้ง
+  function can(menu, act) {
+    if (role() === 'owner') return true;
+    var p = S.me && S.me.perms;
+    return !!(p && p[menu] && p[menu][act]);
+  }
+  function canAdd() { return can('tx', 'add'); }
   function isSalary(name) { return /เงินเดือน/.test(String(name || '')); }
   function visibleCats(type) {
     return S.cats.filter(function (c) {
@@ -77,7 +82,7 @@
     return fetch(CFG.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ idToken: S.idToken, action: action, payload: payload || {} })
+      body: JSON.stringify({ idToken: S.idToken, action: action, payload: payload || {}, invite: S.invite || '' })
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.me) S.me = j.me;
       if (!j || !j.ok) {
@@ -202,7 +207,17 @@
   }
 
   // ---------- เริ่มระบบ ----------
+  // ลิงก์เชิญผูกบัญชี: เปิดแอปด้วย ?invite=โทเคน (ผ่านลิงก์ LIFF ก็ได้) เก็บไว้จนกว่าจะผูกสำเร็จ
+  function captureInvite() {
+    try {
+      var q = new URLSearchParams(location.search), inv = q.get('invite');
+      if (!inv && q.get('liff.state')) { var m = decodeURIComponent(q.get('liff.state')).match(/invite=([A-Za-z0-9]+)/); if (m) inv = m[1]; }
+      if (inv) localStorage.setItem('bf_invite', inv);
+      S.invite = localStorage.getItem('bf_invite') || '';
+    } catch (e) { S.invite = ''; }
+  }
   function boot() {
+    captureInvite();
     showLoading('กำลังเข้าสู่ระบบ...');
     if (typeof liff === 'undefined') { showError('โหลด LINE SDK ไม่สำเร็จ'); return; }
     liff.init({ liffId: CFG.LIFF_ID }).then(function () {
@@ -213,6 +228,7 @@
       S.idToken = liff.getIDToken();
       return api('me').then(function (d) {
         sessionStorage.removeItem('relogin');
+        if (S.invite) { try { localStorage.removeItem('bf_invite'); } catch (e) { /* ไม่เป็นไร */ } S.invite = ''; }
         if (d && d.user) S.me = d.user;
         return Promise.all([api('listCategories'), api('listProjects')]);
       }).then(function (r) {
@@ -228,16 +244,13 @@
 
   // ---------- โครงหลัก/เมนู ----------
   function menuItems() {
-    var r = role(), m = [
-      { id: 'dashboard', label: 'ภาพรวม' },
-      { id: 'tx', label: 'รายการรับ-จ่าย', short: 'รายการ' },
-      { id: 'projects', label: 'จัดการโครงการ', short: 'โครงการ' }
-    ];
-    if (r === 'owner' || r === 'accountant') {
-      m.push({ id: 'cms', label: 'เว็บไซต์ (CMS)', short: 'เว็บไซต์' });
-      m.push({ id: 'audit', label: 'ประวัติการใช้งาน', short: 'ประวัติ' });
-    }
-    if (r === 'owner') {
+    var m = [];
+    if (can('dashboard', 'view')) m.push({ id: 'dashboard', label: 'ภาพรวม' });
+    if (can('tx', 'view')) m.push({ id: 'tx', label: 'รายการรับ-จ่าย', short: 'รายการ' });
+    if (can('projects', 'view')) m.push({ id: 'projects', label: 'จัดการโครงการ', short: 'โครงการ' });
+    if (can('cms', 'view')) m.push({ id: 'cms', label: 'เว็บไซต์ (CMS)', short: 'เว็บไซต์' });
+    if (can('audit', 'view')) m.push({ id: 'audit', label: 'ประวัติการใช้งาน', short: 'ประวัติ' });
+    if (role() === 'owner') {
       m.push({ id: 'usage', label: 'โควต้าระบบ', short: 'โควต้า' });
       m.push({ id: 'users', label: 'จัดการผู้ใช้', short: 'ผู้ใช้' });
       m.push({ id: 'roles', label: 'สิทธิ์การเข้าถึง', short: 'สิทธิ์' });
@@ -261,7 +274,7 @@
       '<div style="flex:1;min-width:0"><header class="topbar"><div><h1 id="hd-title"></h1><p id="hd-sub"></p></div>' + userPill() + '</header>' +
       '<main class="main" id="main"></main></div></div>';
     var allowed = menuItems().map(function (m) { return m.id; });
-    if (allowed.indexOf(S.view) < 0) S.view = 'dashboard';
+    if (allowed.indexOf(S.view) < 0 && S.view !== 'project') S.view = allowed[0] || 'dashboard';
     go(S.view);
   }
   function go(view) {
@@ -271,6 +284,7 @@
       b.classList.toggle('active', b.getAttribute('data-nav') === (view === 'project' ? 'projects' : view));
     });
     var main = document.getElementById('main');
+    main.onclick = null;
     main.innerHTML = '<div class="empty"><div class="spinner" style="margin:0 auto"></div></div>';
     window.scrollTo(0, 0);
     setHead();
@@ -348,8 +362,8 @@
       var cls = t.type === 'income' ? 'income' : 'expense';
       var link = safeUrl(t.receipt_url) ? ' <a href="' + esc(t.receipt_url) + '" target="_blank" rel="noopener">📎</a>' : '';
       var act = '';
-      if (withActions && isWriter()) {
-        act = '<td class="nowrap"><button class="btn small" data-edit-tx="' + esc(t.id) + '">แก้ไข</button> <button class="btn small danger" data-del-tx="' + esc(t.id) + '">ลบ</button></td>';
+      if (withActions && (can('tx', 'edit') || can('tx', 'delete'))) {
+        act = '<td class="nowrap">' + (can('tx', 'edit') ? '<button class="btn small" data-edit-tx="' + esc(t.id) + '">แก้ไข</button> ' : '') + (can('tx', 'delete') ? '<button class="btn small danger" data-del-tx="' + esc(t.id) + '">ลบ</button>' : '') + '</td>';
       } else if (withActions) act = '<td></td>';
       return '<tr><td class="nowrap muted">' + fmtDate(t.date) + '</td><td>' + esc(t.description || '-') + link + '</td>' +
         '<td>' + esc(t.category) + '</td><td>' + esc(projName(t.project_id)) + '</td>' +
@@ -455,14 +469,19 @@
       '<div class="field"><label>หมวด</label><select name="category" id="f-cat" required></select></div>' +
       '<div class="field"><label>งาน/โครงการ</label><select name="project_id">' + projOpts + '</select></div>' +
       '<div class="field"><label>จำนวนเงิน (บาท)</label><input type="number" name="amount" step="0.01" min="0.01" inputmode="decimal" required value="' + esc(t.amount) + '"></div>' +
-      '<div class="field"><label>ลิงก์ใบเสร็จ (ถ้ามี)</label><input type="url" name="receipt_url" placeholder="https://" value="' + esc(t.receipt_url) + '"></div>' +
+      '<div class="field"><label>ใบเสร็จ (ถ้ามี) — PDF/รูป ไม่เกิน 3 MB</label><input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp,image/*">' +
+      (edit && t.has_receipt ? '<div class="hint">มีใบเสร็จแนบอยู่แล้ว' + (safeUrl(t.receipt_url) ? ' — <a href="' + esc(t.receipt_url) + '" target="_blank" rel="noopener">เปิดดู</a>' : '') + ' · เลือกไฟล์ใหม่เพื่อแทนที่ <label style="white-space:nowrap"><input type="checkbox" name="remove_receipt"> ลบใบเสร็จ</label></div>' : '') + '</div>' +
       '<div class="field full"><label>รายละเอียด</label><textarea name="description" rows="2">' + esc(t.description) + '</textarea></div></div>',
       function (form) {
-        var v = formVals(form);
-        var payload = { date: v.date, type: v.type, category: v.category, amount: num(v.amount), description: v.description, project_id: v.project_id, receipt_url: v.receipt_url };
+        var v = formVals(form), file = form.elements.receipt.files[0];
+        var payload = { date: v.date, type: v.type, category: v.category, amount: num(v.amount), description: v.description, project_id: v.project_id };
         if (!(payload.amount > 0)) { toast('จำนวนเงินต้องมากกว่า 0', true); return false; }
-        if (edit) { payload.id = t.id; return api('updateTransaction', payload).then(function () { toast('แก้ไขแล้ว'); refreshView(); }); }
-        return api('addTransaction', payload).then(function () { toast('บันทึกแล้ว'); refreshView(); });
+        if (edit && form.elements.remove_receipt && form.elements.remove_receipt.checked) payload.remove_receipt = true;
+        return (file ? prepFile(file, RECEIPT_MAX, RECEIPT_EXT) : Promise.resolve(null)).then(function (f) {
+          if (f) payload.receipt = f;
+          if (edit) { payload.id = t.id; return api('updateTransaction', payload).then(function () { toast('แก้ไขแล้ว'); refreshView(); }); }
+          return api('addTransaction', payload).then(function () { toast('บันทึกแล้ว'); refreshView(); });
+        }, function (e) { toast(e.message, true); return false; });
       });
     function fillCats() {
       var type = m.el.querySelector('[name=type]').value;
@@ -475,7 +494,7 @@
     fillCats();
     var ts = m.el.querySelector('#f-type');
     if (ts) ts.addEventListener('change', function () { t.category = ''; fillCats(); });
-    if (isWriter()) {
+    if (role() === 'owner') {
       var add = document.createElement('button');
       add.type = 'button'; add.className = 'btn small'; add.textContent = '+ เพิ่มหมวดใหม่';
       add.style.marginTop = '6px';
@@ -500,7 +519,7 @@
   // ---------- จัดการโครงการ: รายการโครงการ (ตามดีไซน์ในแคนวาส) ----------
   var PALETTE = ['#2E6BB8', '#16A34A', '#b45309', '#7c3aed', '#0891b2'];
   var projMembers = null; // รายชื่อทีมงานทั้งหมด (null = แบ็กเอนด์ยังไม่รองรับ)
-  function statusCls(st) { return st === 'เสร็จสิ้น' ? 'b-done' : (st === 'ยกเลิก' ? 'b-out' : (st === 'รอดำเนินการ' ? 'b-wait' : 'b-run')); }
+  function statusCls(st) { return (st === 'เสร็จสิ้น' || st === 'จบงาน') ? 'b-done' : (st === 'ยกเลิก' ? 'b-out' : (st === 'รอดำเนินการ' ? 'b-wait' : 'b-run')); }
   function budgetPct(p) { var cv = num(p.contract_value); return cv > 0 ? Math.round(num(p.expense) / cv * 100) : 0; }
   function budgetColor(pc) { return pc >= 90 ? 'var(--expense)' : (pc >= 70 ? '#F59E0B' : 'var(--accent)'); }
   function avatarsHtml(list) {
@@ -579,7 +598,7 @@
         projKpi('กำไรรวม', '฿' + money0(profit), 'var(--income)', 'จากรายรับที่รับแล้ว') + '</div>' +
         '<div class="card toolbar"><div class="field grow"><label>ค้นหา</label><input type="search" id="pj-q" placeholder="ชื่อโครงการ / ลูกค้า / เลข PO" value="' + esc(S.pq || '') + '"></div>' +
         '<div class="field" style="min-width:170px"><label>สถานะ</label><select id="pj-st">' + stOpts + '</select></div>' +
-        '<div class="actions" style="margin-left:auto"><button class="btn" data-pjl-export>⬇ Export Excel</button>' + (isWriter() ? '<button class="btn primary" id="btn-add-proj">+ เพิ่มโครงการ</button>' : '') + '</div></div>' +
+        '<div class="actions" style="margin-left:auto">' + (can('projects', 'export') ? '<button class="btn" data-pjl-export>⬇ Export Excel</button>' : '') + (can('projects', 'add') ? '<button class="btn primary" id="btn-add-proj">+ เพิ่มโครงการ</button>' : '') + '</div></div>' +
         '<div class="card pj-desktop" style="padding:4px 4px 0"><div class="table-wrap"><table style="min-width:980px"><thead><tr><th>โครงการ / ลูกค้า</th><th>เลขที่ PO</th><th class="right">มูลค่างาน</th><th>ซื้อของ/ต้นทุน (ใช้งบ)</th><th class="right">กำไร</th><th class="right">Margin</th><th>ทีมงาน</th><th>สถานะ</th></tr></thead><tbody id="pj-rows"></tbody></table></div>' +
         '<div id="pj-count" class="muted sm" style="padding:14px 18px;border-top:1px solid #f3f5f9"></div></div>' +
         '<div class="pj-mobile" id="pj-cards"></div>';
@@ -597,17 +616,18 @@
   }
   function openProjForm(p) {
     var edit = !!p;
-    p = p || { name: '', customer: '', po_number: '', contract_value: '', status: STATUSES[1], onsite_start_date: '', end_date: '', note: '', po_file_url: '' };
+    p = p || { name: '', customer: '', po_number: '', contract_value: '', status: STATUSES[0], status_mode: 'auto', onsite_start_date: '', end_date: '', note: '', po_file_url: '' };
     var sts = STATUSES.slice();
     if (p.status && sts.indexOf(p.status) < 0) sts.push(p.status);
     var stOpts = sts.map(function (s) { return '<option' + (p.status === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('');
-    modal(edit ? 'แก้ไขงาน' : 'เพิ่มงาน',
+    var pm = modal(edit ? 'แก้ไขงาน' : 'เพิ่มงาน',
       '<div class="form-grid">' +
       '<div class="field full"><label>ชื่องาน</label><input name="name" required value="' + esc(p.name) + '"></div>' +
       '<div class="field"><label>ลูกค้า</label><input name="customer" value="' + esc(p.customer) + '"></div>' +
       '<div class="field"><label>เลขที่ PO</label><input name="po_number" value="' + esc(p.po_number) + '"></div>' +
       '<div class="field"><label>มูลค่างาน (บาท)</label><input type="number" name="contract_value" step="0.01" min="0" inputmode="decimal" value="' + esc(p.contract_value) + '"></div>' +
-      '<div class="field"><label>สถานะ</label><select name="status">' + stOpts + '</select></div>' +
+      '<div class="field"><label>การกำหนดสถานะ</label><select name="status_mode" id="pf-mode"><option value="auto"' + (p.status_mode !== 'manual' ? ' selected' : '') + '>อัตโนมัติ — ตามเอกสารที่อัปโหลด</option><option value="manual"' + (p.status_mode === 'manual' ? ' selected' : '') + '>กำหนดเอง — ผู้ดูแลเลือก</option></select></div>' +
+      '<div class="field"><label>สถานะ</label><select name="status" id="pf-status"' + (p.status_mode !== 'manual' ? ' disabled' : '') + '>' + stOpts + '</select><div class="hint" id="pf-hint"></div></div>' +
       '<div class="field"><label>วันเข้า onsite</label><input type="date" name="onsite_start_date" value="' + esc(isoDate(p.onsite_start_date)) + '"></div>' +
       '<div class="field"><label>วันจบงาน</label><input type="date" name="end_date" value="' + esc(isoDate(p.end_date)) + '"></div>' +
       '<div class="field full"><label>ไฟล์ PO (อัปโหลด ไม่เกิน 5 MB)</label><input type="file" name="po_file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.doc,.docx"></div>' +
@@ -618,15 +638,21 @@
         delete v.po_file;
         v.contract_value = num(v.contract_value);
         if (edit) v.id = p.id;
-        if (file && file.size > 5 * 1024 * 1024) { toast('ไฟล์ใหญ่เกิน 5 MB', true); return false; }
-        return api(edit ? 'updateProject' : 'addProject', v).then(function (r) {
-          var pid = edit ? p.id : (r && r.id);
-          if (!file || !pid) return;
-          return readB64(file).then(function (b64) {
-            return api('uploadProjectDoc', { project_id: pid, name: 'PO ' + (v.po_number || file.name), filename: file.name, type: 'PO', mime: file.type, data_base64: b64 });
-          });
-        }).then(function () { toast('บันทึกแล้ว'); refreshView(); });
+        return (file ? prepFile(file, DOC_MAX, DOC_EXT) : Promise.resolve(null)).then(function (f) {
+          return api(edit ? 'updateProject' : 'addProject', v).then(function (r) {
+            var pid = edit ? p.id : (r && r.id);
+            if (!f || !pid) return;
+            return api('uploadProjectDoc', { project_id: pid, name: 'PO ' + (v.po_number || f.filename), filename: f.filename, type: 'PO', mime: f.mime, data_base64: f.data_base64 });
+          }).then(function () { toast('บันทึกแล้ว'); refreshView(); });
+        }, function (e) { toast(e.message, true); return false; });
       });
+    var modeSel = pm.el.querySelector('#pf-mode'), stSel = pm.el.querySelector('#pf-status'), hint = pm.el.querySelector('#pf-hint');
+    function syncMode() {
+      var auto = modeSel.value !== 'manual';
+      stSel.disabled = auto;
+      hint.textContent = auto ? 'ระบบเปลี่ยนให้เองเมื่ออัปโหลด PO/ใบเสนอราคา → รูปหน้างาน → รูปงานเสร็จ → ใบเสร็จรับเงิน+ใบกำกับภาษี' : 'ผู้ดูแลเลือกสถานะเองได้ ระบบจะไม่เปลี่ยนให้';
+    }
+    modeSel.addEventListener('change', syncMode); syncMode();
   }
   function readB64(file) {
     return new Promise(function (resolve, reject) {
@@ -634,6 +660,38 @@
       fr.onload = function () { resolve(String(fr.result).split(',')[1] || ''); };
       fr.onerror = function () { reject(new Error('อ่านไฟล์ไม่ได้')); };
       fr.readAsDataURL(file);
+    });
+  }
+  // ---------- เตรียมไฟล์อัปโหลด: ตรวจชนิด/ขนาด และย่อรูปจากมือถือก่อนส่ง (ประหยัดโควต้า) ----------
+  var RECEIPT_MAX = 3 * 1024 * 1024, DOC_MAX = 5 * 1024 * 1024;
+  var RECEIPT_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+  var DOC_EXT = Object.assign({ doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }, RECEIPT_EXT);
+  var IMG_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+  function shrinkImage(file) {
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { resolve(b && b.size < file.size ? b : file); }, 'image/jpeg', 0.8);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+  // allowed = แผนที่นามสกุล→mime ที่รับ, คืน { filename, mime, data_base64 } หรือ reject พร้อมข้อความภาษาไทย
+  function prepFile(file, maxBytes, allowed) {
+    var ext = (String(file.name).split('.').pop() || '').toLowerCase();
+    var mime = allowed[ext] || '';
+    if (!mime) return Promise.reject(new Error('ชนิดไฟล์ไม่รองรับ (รองรับ ' + Object.keys(allowed).join(' ') + ')'));
+    var isImg = /^image\//.test(mime);
+    return (isImg ? shrinkImage(file) : Promise.resolve(file)).then(function (f) {
+      if (f.size > maxBytes) throw new Error('ไฟล์ใหญ่เกิน ' + Math.round(maxBytes / 1048576) + ' MB' + (isImg ? ' แม้ย่อรูปแล้ว' : ''));
+      var m = f !== file ? 'image/jpeg' : mime;
+      var name = f !== file ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name;
+      return readB64(f).then(function (b64) { return { filename: name, mime: m, data_base64: b64 }; });
     });
   }
   function openProjDetail(id) {
@@ -812,45 +870,149 @@
     });
   }
   var ROLE_CLS = { owner: 'r-owner', accountant: 'r-acc', staff: 'r-emp', viewer: 'r-view' };
+  var UM = {}; // ผู้ใช้ตาม id (ใช้ตอนกดคัดลอก/ส่งลิงก์)
+  var AV_COLORS = ['#2E6BB8', '#0ea5a0', '#7c5cbf', '#475569', '#b45309'];
+  function inviteUrl(token) { return 'https://liff.line.me/' + CFG.LIFF_ID + '?invite=' + token; }
+  function copyText(txt) {
+    var done = function () { toast('คัดลอกลิงก์แล้ว'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt).then(done, function () { prompt('คัดลอกลิงก์นี้', txt); });
+    prompt('คัดลอกลิงก์นี้', txt);
+  }
+  function shareLine(url, name) {
+    window.open('https://line.me/R/share?text=' + encodeURIComponent('เปิดลิงก์เพื่อผูกบัญชี LINE เข้าระบบการเงิน บุญรวมการช่าง' + (name ? ' (' + name + ')' : '') + '\n' + url), '_blank');
+  }
   function viewUsers() {
     return api('listUsers').then(function (users) {
       users = users || [];
-      function isOn(u) { return u.active === true || u.active === 'TRUE' || u.active === 'true' || u.active === 1; }
+      UM = {};
       var act = 0, pend = 0, off = 0;
-      users.forEach(function (u) { if (!ROLE_TH[u.role]) pend++; else if (isOn(u)) act++; else off++; });
-      var body = users.map(function (u) {
-        var known = !!ROLE_TH[u.role], on = isOn(u);
+      users.forEach(function (u) { UM[u.id] = u; if (!u.linked) pend++; else if (u.active) act++; else off++; });
+      var body = users.map(function (u, i) {
+        var self = S.me && String(S.me.id) === String(u.id), on = u.active === true;
         var opts = Object.keys(ROLE_TH).map(function (r) { return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + ROLE_TH[r] + '</option>'; }).join('');
-        if (!known) opts = '<option value="' + esc(u.role) + '" selected>' + esc(u.role) + ' (รออนุมัติ)</option>' + opts;
-        var pic = safeUrl(u.picture) ? '<img class="avatar" src="' + esc(u.picture) + '" alt="">' : '<span class="avatar-s own" style="background:#2E6BB8">' + esc(String(u.name || '?').charAt(0)) + '</span>';
-        var st = !known ? '<span class="stat s-pending"><span class="dot"></span>รออนุมัติ</span>' : (on ? '<span class="stat s-active"><span class="dot"></span>ใช้งานอยู่</span>' : '<span class="stat s-off"><span class="dot"></span>ปิดใช้งาน</span>');
-        return '<tr><td><div class="u-cell">' + pic + '<div><div><b>' + esc(u.name) + '</b></div>' + (S.me && String(S.me.id) === String(u.id) ? '<div class="muted xs">คุณ (บัญชีนี้)</div>' : '') + '</div></div></td>' +
-          '<td><select class="role-sel ' + (ROLE_CLS[u.role] || '') + '" data-user-role="' + esc(u.id) + '" aria-label="บทบาท">' + opts + '</select></td><td>' + st + '</td>' +
-          '<td><label class="switch"><input type="checkbox" data-user-active="' + esc(u.id) + '"' + (on ? ' checked' : '') + ' aria-label="เปิดใช้งาน"><span class="knob"></span></label></td></tr>';
+        var ini = esc(String(u.full_name || u.name || '?').charAt(0));
+        var pic = !u.linked ? '<span class="avatar-s own" style="background:#e5e9f0;color:#94a3b8;border:1.5px dashed #c7d3e2">' + ini + '</span>' :
+          (safeUrl(u.picture) ? '<img class="avatar" src="' + esc(u.picture) + '" alt="">' : '<span class="avatar-s own" style="background:' + AV_COLORS[i % 5] + '">' + ini + '</span>');
+        var sub = self ? 'คุณ (บัญชีนี้) · LINE ผูกแล้ว' : (u.linked ? 'LINE ผูกแล้ว' : '<span style="color:#b45309">สร้างบัญชีแล้ว · ยังไม่มี LINE</span>');
+        if (u.phone) sub += ' · ' + esc(u.phone);
+        var st;
+        if (!u.linked) {
+          st = '<div class="stat-line"><span class="stat s-pending"><span class="dot"></span>รอผูก LINE</span> ' + (u.invite_expired ?
+            '<span class="muted xs">ลิงก์หมดอายุ</span> <button class="btn small" data-u-regen="' + esc(u.id) + '">สร้างลิงก์ใหม่</button>' :
+            '<button class="btn small line-btn" data-u-line="' + esc(u.id) + '">ส่งลิงก์</button> <button class="btn small" data-u-copy="' + esc(u.id) + '">คัดลอกลิงก์</button>') + '</div>';
+        } else st = on ? '<span class="stat s-active"><span class="dot"></span>ใช้งานอยู่</span>' : '<span class="stat s-off"><span class="dot"></span>ปิดใช้งาน</span>';
+        return '<tr' + (!u.linked ? ' style="background:#fffdf7"' : '') + '><td><div class="u-cell">' + pic + '<div><div><b>' + esc(u.full_name || u.name) + '</b>' + (u.full_name && u.name !== u.full_name ? ' <span class="muted xs">(' + esc(u.name) + ')</span>' : '') + '</div><div class="muted xs">' + sub + '</div></div></div></td>' +
+          '<td><select class="role-sel ' + (ROLE_CLS[u.role] || '') + '" data-user-role="' + esc(u.id) + '" aria-label="บทบาท"' + (self ? ' disabled' : '') + '>' + opts + '</select></td><td>' + st + '</td>' +
+          '<td><label class="switch"><input type="checkbox" data-user-active="' + esc(u.id) + '"' + (on ? ' checked' : '') + (self ? ' disabled' : '') + ' aria-label="เปิดใช้งาน"><span class="knob"></span></label></td>' +
+          '<td class="right">' + (!u.linked ? '<button class="icon-btn danger" aria-label="ลบบัญชี" data-u-del="' + esc(u.id) + '">🗑</button>' : '') + '</td></tr>';
       }).join('');
       setHead(users.length + ' บัญชี');
-      main().innerHTML = '<div class="stat-row"><span class="stat s-active"><span class="dot"></span>ใช้งานอยู่ ' + act + '</span><span class="stat s-pending"><span class="dot"></span>รออนุมัติ ' + pend + '</span><span class="stat s-off"><span class="dot"></span>ปิดใช้งาน ' + off + '</span>' +
-        '<button class="btn small" style="margin-left:auto" data-nav-go="roles">สิทธิ์การเข้าถึง</button></div><div class="card" style="padding:4px 4px 0">' +
-        (users.length ? '<div class="table-wrap"><table class="dt"><thead><tr><th>ผู้ใช้</th><th>บทบาท</th><th>สถานะการเข้าถึง</th><th>เปิดใช้งาน</th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">ไม่มีผู้ใช้</div>') + '</div>' +
-        '<div class="note-box">ผู้ใช้ใหม่เข้าสู่ระบบด้วย LINE ครั้งแรกจะอยู่สถานะ <b>รออนุมัติ</b> — เลือกบทบาทเพื่ออนุมัติ</div>';
+      main().innerHTML = '<div class="page-head"><div class="stat-row" style="margin:0"><span class="stat s-active"><span class="dot"></span>ใช้งานอยู่ ' + act + '</span><span class="stat s-pending"><span class="dot"></span>รอผูก LINE ' + pend + '</span><span class="stat s-off"><span class="dot"></span>ปิดใช้งาน ' + off + '</span></div>' +
+        '<div class="actions"><button class="btn" data-nav-go="roles">▦ สิทธิ์การเข้าถึง</button><button class="btn primary" data-u-add>+ เพิ่มผู้ใช้</button></div></div>' +
+        '<div class="card" style="padding:4px 4px 0">' +
+        (users.length ? '<div class="table-wrap"><table class="dt"><thead><tr><th>ผู้ใช้</th><th>บทบาท</th><th>สถานะการเข้าถึง</th><th>เปิดใช้งาน</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">ไม่มีผู้ใช้</div>') + '</div>' +
+        '<div class="note-box"><b>สถานะการเข้าถึง</b> บอกว่าตอนนี้ผู้ใช้เข้าระบบได้ไหม — <b>ใช้งานอยู่</b> ผูก LINE แล้วใช้ได้เลย · <b>รอผูก LINE</b> สร้างบัญชีไว้ก่อนแล้ว กด “ส่งลิงก์” ให้เขาเปิดเพื่อผูกบัญชี (ลิงก์ใช้ได้ครั้งเดียว หมดอายุใน 7 วัน) · <b>ปิดใช้งาน</b> ระงับชั่วคราวโดยไม่ลบบัญชี — คนที่เข้าสู่ระบบด้วย LINE เองโดยไม่มีลิงก์จะอยู่สถานะนี้ จนกว่าคุณจะเปิดสวิตช์</div>';
+      main().onclick = function (e) {
+        var t = e.target.closest('[data-u-add],[data-u-copy],[data-u-line],[data-u-regen],[data-u-del]');
+        if (!t) return;
+        if (t.hasAttribute('data-u-add')) return openAddUser();
+        var id = t.getAttribute('data-u-copy') || t.getAttribute('data-u-line') || t.getAttribute('data-u-regen') || t.getAttribute('data-u-del'), u = UM[id];
+        if (!u) return;
+        if (t.hasAttribute('data-u-copy')) return copyText(inviteUrl(u.invite_token));
+        if (t.hasAttribute('data-u-line')) return shareLine(inviteUrl(u.invite_token), u.full_name);
+        if (t.hasAttribute('data-u-regen')) return api('regenInvite', { user_id: id }).then(function () { toast('สร้างลิงก์ใหม่แล้ว (ใช้ได้ 7 วัน)'); go('users'); }).catch(handleErr);
+        if (t.hasAttribute('data-u-del') && confirm('ลบบัญชี "' + (u.full_name || u.name) + '" ที่ยังไม่ผูก LINE?')) return api('deleteUser', { user_id: id }).then(function () { toast('ลบแล้ว'); go('users'); }).catch(handleErr);
+      };
     });
   }
-  var MATRIX = [
-    ['ดูภาพรวม (Dashboard)', 1, 1, 1, 1], ['ดูรายการรับ-จ่าย', 1, 1, 1, 1], ['ดูหมวดเงินเดือน', 1, 1, 0, 1],
-    ['เพิ่มรายจ่าย', 1, 1, 1, 0], ['เพิ่มรายรับ', 1, 1, 0, 0], ['แก้ไข/ลบรายการ', 1, 1, 0, 0],
-    ['จัดการโครงการ ทีมงาน เอกสาร', 1, 1, 0, 0], ['นำเข้า Excel', 1, 1, 0, 0], ['ดูประวัติการใช้งาน', 1, 1, 0, 0], ['จัดการผู้ใช้', 1, 0, 0, 0]
-  ];
+  function openAddUser() {
+    var roleOpts = ['staff', 'accountant', 'viewer', 'owner'].map(function (r) { return '<option value="' + r + '">' + ROLE_TH[r] + '</option>'; }).join('');
+    function opt(v, t, s, on) { return '<label class="opt' + (on ? ' sel' : '') + '"><input type="radio" name="sendvia" value="' + v + '"' + (on ? ' checked' : '') + '><div><div class="opt-t">' + t + '</div><div class="muted xs">' + s + '</div></div></label>'; }
+    var m = modal('สร้างบัญชีผู้ใช้ใหม่',
+      '<p class="muted sm" style="margin-top:-4px">กรอกข้อมูลเพื่อสร้างบัญชีก่อน แล้วค่อยส่งลิงก์ให้ผูก LINE ภายหลัง</p><div class="form-grid">' +
+      '<div class="field"><label>ชื่อ-นามสกุล <span style="color:#DC2626">*</span></label><input name="full_name" required placeholder="เช่น สมชาย ใจดี"></div>' +
+      '<div class="field"><label>ชื่อที่แสดง</label><input name="display_name" placeholder="เช่น ช่างสมชาย"></div>' +
+      '<div class="field"><label>บทบาท <span style="color:#DC2626">*</span></label><select name="role">' + roleOpts + '</select><div class="hint">กำหนดสิทธิ์ตามตาราง Role Matrix</div></div>' +
+      '<div class="field"><label>เบอร์โทร (ไว้ส่งลิงก์ทาง SMS)</label><input name="phone" inputmode="tel" placeholder="08x-xxx-xxxx"></div>' +
+      '<div class="field full"><label>วิธีส่งลิงก์ผูกบัญชี LINE</label><div class="opt-row">' + opt('line', 'ส่งทาง LINE', 'ส่งเข้ากลุ่ม/แชทบริษัท', true) + opt('copy', 'คัดลอกลิงก์', 'ส่งเองทางช่องอื่น') + opt('sms', 'ส่ง SMS', 'ใช้เบอร์ด้านบน') + '</div></div>' +
+      '<div class="field full"><label>หมายเหตุ</label><textarea name="note" rows="2" placeholder="เช่น ช่างเชื่อมประจำไซต์"></textarea></div></div>' +
+      '<div class="note-box" style="margin:12px 0 0">ระบบจะสร้างบัญชีทันทีในสถานะ <b>“รอผูก LINE”</b> พร้อมลิงก์เฉพาะคน เมื่อเปิดลิงก์แล้วเข้าสู่ระบบด้วย LINE บัญชีจะเปลี่ยนเป็น <b>“ใช้งานอยู่”</b> อัตโนมัติ ลิงก์ใช้ได้ครั้งเดียว หมดอายุใน 7 วัน (สร้างใหม่ได้)</div>',
+      function (form) {
+        var v = formVals(form), via = (form.querySelector('[name=sendvia]:checked') || {}).value || 'line';
+        if (!v.full_name.trim()) { toast('กรุณาใส่ชื่อ-นามสกุล', true); return false; }
+        return api('addUser', { full_name: v.full_name, display_name: v.display_name, role: v.role, phone: v.phone, note: v.note }).then(function (r) {
+          var url = inviteUrl(r.token), nm = v.full_name.trim();
+          go('users');
+          var sms = v.phone ? 'sms:' + v.phone.replace(/[^0-9+]/g, '') + '?&body=' + encodeURIComponent('เปิดลิงก์เพื่อผูกบัญชี LINE เข้าระบบการเงิน บุญรวมการช่าง ' + url) : '';
+          var r2 = modal('สร้างบัญชีแล้ว — ส่งลิงก์ให้ ' + nm,
+            '<p class="muted sm">ส่งลิงก์นี้ให้เจ้าของบัญชีเปิดในมือถือที่มี LINE (ใช้ได้ครั้งเดียว ภายใน 7 วัน)</p><input id="inv-url" readonly value="' + esc(url) + '" style="width:100%">' +
+            '<div class="actions" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn' + (via === 'line' ? ' line-btn' : '') + '" id="inv-line">ส่งทาง LINE</button><button type="button" class="btn' + (via === 'copy' ? ' primary' : '') + '" id="inv-copy">คัดลอกลิงก์</button>' +
+            (sms ? '<a class="btn' + (via === 'sms' ? ' primary' : '') + '" href="' + esc(sms) + '">ส่ง SMS</a>' : '') + '</div>', null);
+          r2.el.querySelector('#inv-line').onclick = function () { shareLine(url, nm); };
+          r2.el.querySelector('#inv-copy').onclick = function () { copyText(url); };
+        });
+      }, 'สร้างบัญชีและสร้างลิงก์');
+    Array.prototype.forEach.call(m.el.querySelectorAll('.opt input'), function (r) {
+      r.addEventListener('change', function () { Array.prototype.forEach.call(m.el.querySelectorAll('.opt'), function (o) { o.classList.toggle('sel', o.querySelector('input').checked); }); });
+    });
+  }
+
+  // ---------- สิทธิ์การเข้าถึง · Role Matrix ----------
+  var MENU_TH = { dashboard: 'ภาพรวม (Dashboard)', tx: 'รายการรับ-จ่าย', projects: 'จัดการโครงการ (รวมทีมงาน)', docs: 'เอกสาร/รูปโครงการ', audit: 'ประวัติการใช้งาน', cms: 'เว็บไซต์ (CMS)' };
+  var ACT_TH = { view: 'ดูข้อมูล', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ', import: 'นำเข้า', export: 'ส่งออก' };
+  var ACT_ORDER = ['view', 'add', 'edit', 'delete', 'import', 'export'];
+  var RM = null;
   function viewRoles() {
-    var head = ['เจ้าของระบบ', 'ฝ่ายบัญชี', 'พนักงาน', 'ผู้ดูข้อมูล'];
-    main().innerHTML = '<div class="card" style="padding:4px 4px 0"><div class="table-wrap"><table class="dt matrix"><thead><tr><th>สิทธิ์</th>' + head.map(function (h) { return '<th class="center">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      MATRIX.map(function (r) {
-        return '<tr><td>' + esc(r[0]) + '</td>' + [1, 2, 3, 4].map(function (i) { return '<td class="center">' + (r[i] ? '<span class="yes" aria-label="ทำได้">✓</span>' : '<span class="no" aria-label="ทำไม่ได้">—</span>') + '</td>'; }).join('') + '</tr>';
-      }).join('') + '</tbody></table></div></div><div class="note-box">ตารางนี้เป็นสรุปเพื่ออ้างอิง — สิทธิ์จริงถูกบังคับที่แบ็กเอนด์ ตามบทบาทที่กำหนดในเมนู “จัดการผู้ใช้”</div>';
+    return api('getPermissions').then(function (d) {
+      RM = { menus: d.menus, perms: d.perms, role: RM && RM.role ? RM.role : 'accountant', dirty: {} };
+      renderRoles();
+    });
+  }
+  function renderRoles() {
+    var tabs = ['owner', 'accountant', 'staff', 'viewer'].map(function (r) { return '<button type="button" class="rm-tab' + (RM.role === r ? ' on' : '') + '" data-rm-role="' + r + '">' + ROLE_TH[r] + '</button>'; }).join('');
+    var locked = RM.role === 'owner', cur = RM.perms[RM.role] || {};
+    function cell(menu, act) {
+      if (RM.menus[menu].indexOf(act) < 0) return '<td><span class="na">–</span></td>';
+      var on = locked || (cur[menu] && cur[menu][act]);
+      return '<td><span class="chk' + (on ? ' on' : '') + (locked ? ' lock' : '') + '"' + (locked ? '' : ' role="checkbox" tabindex="0" aria-checked="' + (on ? 'true' : 'false') + '" data-rm-chk="' + menu + '|' + act + '"') + '>' + (on ? '✓' : '') + '</span></td>';
+    }
+    var rows = Object.keys(MENU_TH).map(function (m) {
+      return '<tr><td>' + MENU_TH[m] + '</td>' + ACT_ORDER.map(function (a) { return cell(m, a); }).join('') + '</tr>';
+    }).join('');
+    ['จัดการผู้ใช้', 'โควต้าระบบ'].forEach(function (n) {
+      rows += '<tr><td>' + n + ' <span class="muted xs">(เจ้าของเท่านั้น)</span></td>' + ACT_ORDER.map(function (a) { return a === 'view' ? '<td><span class="chk lock' + (locked ? ' on' : '') + '">' + (locked ? '✓' : '') + '</span></td>' : '<td><span class="na">–</span></td>'; }).join('') + '</tr>';
+    });
+    var dirty = Object.keys(RM.dirty).length;
+    setHead('เลือกบทบาท แล้วกำหนดสิทธิ์ของแต่ละเมนู');
+    main().innerHTML = '<div class="page-head"><div class="rm-tabs"><b>บทบาท (Role):</b>' + tabs + '</div><div class="actions"><button class="btn primary" data-rm-save' + (dirty ? '' : ' disabled') + '>บันทึกการเปลี่ยนแปลง' + (dirty ? ' (' + dirty + ')' : '') + '</button></div></div>' +
+      '<div class="card" style="padding:8px 10px 14px"><div class="table-wrap"><table class="dt matrix rm"><thead><tr><th>เมนู</th>' + ACT_ORDER.map(function (a) { return '<th class="center">' + ACT_TH[a] + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+      '<div class="rm-legend"><span><span class="chk on sm">✓</span> อนุญาต</span><span><span class="chk sm"></span> ไม่อนุญาต</span><span><span class="na">–</span> ไม่มีการกระทำนี้ในเมนูนั้น</span></div>' +
+      '<div class="note-box">ตารางนี้แสดงสิทธิ์ของบทบาท <b>“' + ROLE_TH[RM.role] + '”</b> — กดสลับบทบาทด้านบนเพื่อตั้งค่าของบทบาทอื่น · คลิกช่องเพื่อเปิด/ปิดสิทธิ์ แล้วกด “บันทึกการเปลี่ยนแปลง” · บทบาท “เจ้าของระบบ” เปิดทุกช่องและแก้ไม่ได้<br>กฎตายตัวที่ตารางนี้เปลี่ยนไม่ได้: พนักงานบันทึกได้เฉพาะรายจ่ายและไม่เห็นหมวดเงินเดือน · เฉพาะฝ่ายบัญชีกับเจ้าของที่เห็นหมวดเงินเดือน · การส่งออก (Export) ซ่อน/แสดงปุ่มในหน้าเท่านั้น</div>';
+    main().onclick = function (e) {
+      var t = e.target.closest('[data-rm-role],[data-rm-chk],[data-rm-save]');
+      if (!t) return;
+      if (t.hasAttribute('data-rm-role')) { RM.role = t.getAttribute('data-rm-role'); return renderRoles(); }
+      if (t.hasAttribute('data-rm-chk')) {
+        var k = t.getAttribute('data-rm-chk').split('|'), p = RM.perms[RM.role];
+        p[k[0]] = p[k[0]] || {}; p[k[0]][k[1]] = !p[k[0]][k[1]];
+        // เอาสิทธิ์ "ดูข้อมูล" ออก = ใช้เมนูนั้นไม่ได้ จึงปิดการกระทำอื่นของเมนูนั้นด้วย
+        if (k[1] === 'view' && !p[k[0]].view) RM.menus[k[0]].forEach(function (a) { if (a !== 'view' && a !== 'export') p[k[0]][a] = false; });
+        if (k[1] !== 'view' && p[k[0]][k[1]] && RM.menus[k[0]].indexOf('view') >= 0) p[k[0]].view = true;
+        RM.dirty[RM.role] = true; return renderRoles();
+      }
+      if (t.hasAttribute('data-rm-save') && !t.disabled) {
+        var roles = Object.keys(RM.dirty);
+        return roles.reduce(function (pr, r) { return pr.then(function () { return api('savePermissions', { role: r, perms: RM.perms[r] }); }); }, Promise.resolve())
+          .then(function () { RM.dirty = {}; toast('บันทึกสิทธิ์แล้ว'); renderRoles(); }).catch(handleErr);
+      }
+    };
   }
 
   // ---------- หน้าจัดการโครงการ (รายละเอียดรายโครงการ) ----------
   var PD = null; // ข้อมูลโครงการที่เปิดอยู่ (ใช้ export)
-  var DOC_TYPES = ['PO', 'ใบเสนอราคา', 'สัญญา', 'ใบเสร็จ/ใบกำกับภาษี', 'แบบ/แปลน', 'อื่นๆ'];
+  var DT_ONSITE = 'รูปหน้างาน (Onsite)', DT_DONE = 'รูปงานเสร็จ';
+  // 4 ชนิดหลังสุดของกลุ่มแรกมีผลกับสถานะโครงการอัตโนมัติ
+  var DOC_TYPES = ['PO', 'ใบเสนอราคา', DT_ONSITE, DT_DONE, 'ใบเสร็จรับเงิน', 'ใบกำกับภาษี', 'สัญญา', 'แบบ/แปลน', 'อื่นๆ'];
   function backendHint(what) {
     return '<div class="empty">ยังใช้' + what + 'ไม่ได้ — ต้องติดตั้งส่วนเพิ่มแบ็กเอนด์ (backend/ProjectExt.gs) ก่อน</div>';
   }
@@ -876,6 +1038,19 @@
       renderProject();
     });
   }
+  function statusSteps(p, docs) {
+    var types = {}; (docs || []).forEach(function (d) { types[d.type] = true; });
+    var steps = [
+      ['PO / ใบเสนอราคา', types['PO'] || types['ใบเสนอราคา'], 'รอดำเนินการ'],
+      ['รูปหน้างาน (Onsite)', types[DT_ONSITE], 'กำลังดำเนินการ'],
+      ['รูปงานเสร็จ', types[DT_DONE], 'เสร็จสิ้น'],
+      ['ใบเสร็จรับเงิน + ใบกำกับภาษี', types['ใบเสร็จรับเงิน'] && types['ใบกำกับภาษี'], 'จบงาน']
+    ];
+    return '<div class="card" style="padding:14px 18px"><div class="between wrap"><h3 style="margin:0">ความคืบหน้า</h3><span class="muted sm">' + (p.status_mode === 'manual' ? 'ผู้ดูแลกำหนดสถานะเอง — เอกสารเป็นเพียงข้อมูลอ้างอิง' : 'สถานะเปลี่ยนอัตโนมัติจากเอกสารที่อัปโหลด') + '</span></div>' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">' + steps.map(function (st, i) {
+        return '<div style="flex:1 1 150px;padding:10px 12px;border-radius:10px;border:1px solid ' + (st[1] ? '#bfe6cc' : '#e5eaf1') + ';background:' + (st[1] ? '#f0faf3' : '#fafbfd') + '"><div class="xs muted">ขั้น ' + (i + 1) + ' → ' + esc(st[2]) + '</div><div style="font-weight:600;font-size:13.5px">' + (st[1] ? '✓ ' : '○ ') + esc(st[0]) + '</div></div>';
+      }).join('') + '</div></div>';
+  }
   function renderProject() {
     var p = PD.proj, pf = PD.profit, cv = num(p.contract_value);
     var inc = num(pf.income != null ? pf.income : p.income), exp = num(pf.expense != null ? pf.expense : p.expense);
@@ -889,9 +1064,10 @@
     var labor = (members || []).reduce(function (s, m) { return s + num(m.daily_wage) * num(m.days); }, 0);
 
     var html = '<div class="page-head"><div><a href="#" class="backlink" data-pj-back>‹ กลับไปรายการโครงการ</a><h2>' + esc(p.name) + '</h2>' +
-      '<div class="muted sm"><span class="badge ' + statusCls(p.status) + '">' + esc(p.status || '-') + '</span> &nbsp;ลูกค้า: ' + esc(p.customer || '-') + ' · ' + esc(p.po_number || '-') + '</div></div>' +
-      '<div class="actions"><button class="btn" data-pj-export>⬇ Export Excel</button>' +
-      (isWriter() ? '<button class="btn" data-edit-proj="' + esc(p.id) + '">✎ แก้ไขโครงการ</button>' : '') + '</div></div>' +
+      '<div class="muted sm"><span class="badge ' + statusCls(p.status) + '">' + esc(p.status || '-') + '</span> <span class="muted xs">(' + (p.status_mode === 'manual' ? 'กำหนดเอง' : 'อัตโนมัติ') + ')</span> &nbsp;ลูกค้า: ' + esc(p.customer || '-') + ' · ' + esc(p.po_number || '-') + '</div></div>' +
+      '<div class="actions">' + (can('projects', 'export') ? '<button class="btn" data-pj-export>⬇ Export Excel</button>' : '') +
+      (can('projects', 'edit') ? '<button class="btn" data-edit-proj="' + esc(p.id) + '">✎ แก้ไขโครงการ</button>' : '') + '</div></div>' +
+      statusSteps(p, docs) +
       '<div class="kpi2-row five">' +
       projKpi('มูลค่างาน', '฿' + money0(cv), '', p.po_number ? 'ตามใบสั่งซื้อ ' + p.po_number : '') +
       projKpi('รายรับที่ได้รับ', '฿' + money0(inc), 'var(--income)', cv > 0 ? Math.round(inc / cv * 100) + '% ของมูลค่างาน' : '') +
@@ -906,24 +1082,24 @@
     // ซ้าย: ทีมงาน | ขวา: เอกสาร + ต้นทุนแยกหมวด
     var team = '<div class="card" style="padding:6px 6px 0;flex:3 1 560px;min-width:0"><div class="between wrap" style="padding:14px 14px 4px"><div><h3 style="margin:0">ทีมงานโครงการ</h3>' +
       (members ? '<div class="muted sm">' + members.length + ' คน · ค่าแรงประมาณการ <b style="color:var(--text)">฿' + money0(labor) + '</b></div>' : '') + '</div>' +
-      '<div class="actions">' + (isWriter() && members ? '<button class="btn small" data-pm-import>⬆ นำเข้ารายชื่อ Excel</button><button class="btn small primary" data-pm-add>+ เพิ่มคน</button>' : '') + '</div></div>';
+      '<div class="actions">' + (members ? (can('projects', 'import') ? '<button class="btn small" data-pm-import>⬆ นำเข้ารายชื่อ Excel</button>' : '') + (can('projects', 'edit') ? '<button class="btn small primary" data-pm-add>+ เพิ่มคน</button>' : '') : '') + '</div></div>';
     if (!members) team += backendHint('ทีมงาน');
     else if (!members.length) team += '<div class="empty">ยังไม่มีรายชื่อทีมงาน</div>';
-    else team += '<div class="table-wrap"><table style="min-width:520px"><thead><tr><th>ชื่อ</th><th>ตำแหน่ง</th><th class="right">ค่าแรง/วัน</th><th class="right">จำนวนวัน</th><th class="right">รวม (บาท)</th>' + (isWriter() ? '<th></th>' : '') + '</tr></thead><tbody>' +
+    else team += '<div class="table-wrap"><table style="min-width:520px"><thead><tr><th>ชื่อ</th><th>ตำแหน่ง</th><th class="right">ค่าแรง/วัน</th><th class="right">จำนวนวัน</th><th class="right">รวม (บาท)</th>' + ((can('projects', 'edit') || can('projects', 'delete')) ? '<th></th>' : '') + '</tr></thead><tbody>' +
       members.map(function (m, i) {
         return '<tr><td><span class="avatar-s own" style="background:' + PALETTE[i % 5] + '">' + esc(String(m.name || '?').charAt(0)) + '</span> <b>' + esc(m.name) + '</b></td><td class="muted">' + esc(m.position) + '</td><td class="right">' + money0(m.daily_wage) + '</td><td class="right">' + num(m.days) + '</td><td class="right num">' + money0(num(m.daily_wage) * num(m.days)) + '</td>' +
-          (isWriter() ? '<td class="right nowrap"><button class="icon-btn" aria-label="แก้ไข" data-pm-edit="' + esc(m.id) + '">✎</button><button class="icon-btn danger" aria-label="ลบ" data-pm-del="' + esc(m.id) + '">🗑</button></td>' : '') + '</tr>';
+          ((can('projects', 'edit') || can('projects', 'delete')) ? '<td class="right nowrap">' + (can('projects', 'edit') ? '<button class="icon-btn" aria-label="แก้ไข" data-pm-edit="' + esc(m.id) + '">✎</button>' : '') + (can('projects', 'delete') ? '<button class="icon-btn danger" aria-label="ลบ" data-pm-del="' + esc(m.id) + '">🗑</button>' : '') + '</td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div>';
     team += '<div class="hint" style="padding:12px 16px;border-top:1px solid #f3f5f9;margin:0">ค่าแรงรวมเป็นตัวเลขประมาณการ ไม่ถูกบันทึกเป็นรายจ่ายอัตโนมัติ — บันทึกจริงที่ตารางรายรับ-จ่ายด้านล่าง</div></div>';
 
     var docCard = '<div class="card" style="padding:16px 18px"><div class="between" style="margin-bottom:6px"><h3 style="margin:0">เอกสารโครงการ' + (docs ? ' (' + docs.length + ')' : '') + '</h3>' +
-      (isWriter() && docs ? '<button class="btn small primary" data-doc-add>+ เพิ่มเอกสาร</button>' : '') + '</div>';
+      (can('docs', 'add') && docs ? '<button class="btn small primary" data-doc-add>+ เพิ่มเอกสาร</button>' : '') + '</div>';
     if (!docs) docCard += backendHint('เอกสาร');
     else if (!docs.length) docCard += '<div class="empty">ยังไม่มีเอกสาร</div>';
     else docCard += docs.map(function (d) {
       var nm = safeUrl(d.url) ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener" class="doc-name">' + esc(d.name) + '</a>' : '<span class="doc-name">' + esc(d.name) + '</span>';
       return '<div class="doc-row"><span class="doc-ico">📄</span><div style="flex:1;min-width:0">' + nm + '<div class="xs muted">' + esc(d.type || '-') + ' · ' + fmtDate(d.created_at) + '</div></div>' +
-        (isWriter() ? '<button class="icon-btn danger" aria-label="ลบเอกสาร" data-doc-del="' + esc(d.id) + '">🗑</button>' : '') + '</div>';
+        (can('docs', 'delete') ? '<button class="icon-btn danger" aria-label="ลบเอกสาร" data-doc-del="' + esc(d.id) + '">🗑</button>' : '') + '</div>';
     }).join('');
     docCard += '<div class="hint" style="border-top:1px solid #f3f5f9;padding-top:10px;margin-top:4px">อัปโหลดไฟล์ (ไม่เกิน 5 MB) หรือแนบลิงก์ Google Drive</div></div>';
 
@@ -939,8 +1115,8 @@
     html += '<div class="two-col">' + team + '<div style="flex:2 1 340px;min-width:0;display:flex;flex-direction:column;gap:18px">' + docCard + catCard + '</div></div>';
 
     html += '<div class="card" style="padding:6px 6px 0"><div class="between wrap" style="padding:14px 14px 6px"><div><h3 style="margin:0">รายรับ-จ่ายของโครงการ (' + PD.txs.length + ')</h3><div class="muted sm">เชื่อมกับเมนูรายรับ-จ่าย — รายการที่เพิ่มที่นี่จะผูกกับโครงการนี้อัตโนมัติ</div></div><div class="actions">' +
-      (isWriter() ? '<button class="btn small" data-pj-import>⬆ นำเข้า Excel</button>' : '') +
-      (isWriter() ? '<button class="btn small ghost-green" data-pj-addtx="income">+ รายรับ</button>' : '') +
+      (can('tx', 'import') ? '<button class="btn small" data-pj-import>⬆ นำเข้า Excel</button>' : '') +
+      (can('tx', 'add') && role() !== 'staff' ? '<button class="btn small ghost-green" data-pj-addtx="income">+ รายรับ</button>' : '') +
       (canAdd() ? '<button class="btn small primary red" data-pj-addtx="expense">+ รายจ่าย (ซื้อของ)</button>' : '') + '</div></div>' + txTable(PD.txs, true) + '</div>';
     main().innerHTML = html;
   }
@@ -966,7 +1142,7 @@
     modal('เพิ่มเอกสาร',
       '<div class="form-grid"><div class="field full"><label>ชื่อเอกสาร</label><input name="name" id="doc-name"></div>' +
       '<div class="field full"><label>ประเภท</label><select name="type">' + typeOpts + '</select></div>' +
-      '<div class="field full"><label>อัปโหลดไฟล์ (ไม่เกิน 5 MB)</label><input type="file" name="file" id="doc-file"></div>' +
+      '<div class="field full"><label>อัปโหลดไฟล์ (ไม่เกิน 5 MB · รูปหน้างาน/งานเสร็จต้องเป็นไฟล์รูป)</label><input type="file" name="file" id="doc-file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"></div>' +
       '<div class="field full"><label>หรือแนบลิงก์ (Google Drive ฯลฯ)</label><input type="url" name="url" placeholder="https://"></div></div>',
       function (form) {
         var v = formVals(form), file = form.elements.file.files[0];
@@ -974,10 +1150,10 @@
         var name = v.name || (file && file.name) || '';
         if (!name) { toast('กรุณาใส่ชื่อเอกสาร', true); return false; }
         if (!file) return api('addProjectDoc', { project_id: S.projId, name: name, type: v.type, url: v.url }).then(function () { toast('เพิ่มเอกสารแล้ว'); go('project'); });
-        if (file.size > 5 * 1024 * 1024) { toast('ไฟล์ใหญ่เกิน 5 MB', true); return false; }
-        return readB64(file).then(function (b64) {
-          return api('uploadProjectDoc', { project_id: S.projId, name: name, filename: file.name, type: v.type, mime: file.type, data_base64: b64 });
-        }).then(function () { toast('อัปโหลดแล้ว'); go('project'); });
+        var photo = v.type === DT_ONSITE || v.type === DT_DONE;
+        return prepFile(file, DOC_MAX, photo ? IMG_EXT : DOC_EXT).then(function (f) {
+          return api('uploadProjectDoc', { project_id: S.projId, name: name, filename: f.filename, type: v.type, mime: f.mime, data_base64: f.data_base64 });
+        }).then(function () { toast('อัปโหลดแล้ว'); go('project'); }, function (e) { toast(e.message, true); return false; });
       }, 'เพิ่ม');
   }
   function pickExcel(cb) {
