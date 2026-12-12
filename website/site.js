@@ -61,12 +61,19 @@
     var mk = document.querySelector('meta[name=keywords]'); if (mk && c.seo.keywords) mk.setAttribute('content', c.seo.keywords);
   }
 
+  var heroTimer = null;
   function home(c) {
-    var b = active(c.banners)[0] || DEFAULTS.banners[0];
-    set('hero', '<div class="wrap"><div><span class="badge">' + esc(b.badge) + '</span><h1>' + esc(b.title) + '</h1><p class="lead">' + esc(b.subtitle) + '</p>' +
-      '<div class="row"><a class="btn" href="services.html">ดูบริการทั้งหมด →</a></div>' +
-      '<div class="stats">' + c.stats.map(function (s) { return '<div><b>' + esc(s.n) + '</b><span>' + esc(s.l) + '</span></div>'; }).join('') + '</div></div>' +
-      '<div class="ph">' + img(b.image_url, 'ภาพงานติดตั้งจริง') + '</div></div>');
+    var list = active(c.banners); if (!list.length) list = DEFAULTS.banners;
+    var stats = '<div class="stats">' + c.stats.map(function (s) { return '<div><b>' + esc(s.n) + '</b><span>' + esc(s.l) + '</span></div>'; }).join('') + '</div>';
+    var slides = list.map(function (b, i) {
+      return '<div class="slide' + (i === 0 ? ' on' : '') + '" role="group" aria-roledescription="สไลด์" aria-label="' + (i + 1) + ' จาก ' + list.length + '"' + (i === 0 ? '' : ' aria-hidden="true"') + '><div class="wrap"><div>' + (b.badge ? '<span class="badge">' + esc(b.badge) + '</span>' : '') + '<h1>' + esc(b.title) + '</h1><p class="lead">' + esc(b.subtitle) + '</p>' +
+        '<div class="row"><a class="btn" href="services.html">ดูบริการทั้งหมด →</a></div>' + stats + '</div>' +
+        '<div class="ph">' + img(b.image_url, 'ภาพงานติดตั้งจริง') + '</div></div></div>';
+    }).join('');
+    var ctl = list.length > 1 ? '<button type="button" class="sl-arrow prev" aria-label="สไลด์ก่อนหน้า">‹</button><button type="button" class="sl-arrow next" aria-label="สไลด์ถัดไป">›</button><div class="sl-dots">' +
+      list.map(function (_, i) { return '<button type="button" class="sl-dot' + (i === 0 ? ' on' : '') + '" aria-label="ไปสไลด์ที่ ' + (i + 1) + '"></button>'; }).join('') + '</div>' : '';
+    set('hero', '<div class="slides" aria-live="off">' + slides + '</div>' + ctl);
+    initSlider($('hero'), list.length);
     set('svc', active(c.services).slice(0, 3).map(function (s) { return '<div class="card svc"><div class="ic" aria-hidden="true">' + esc(String(s.title).charAt(0)) + '</div><h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
     set('about', '<div class="ph light">ภาพโรงงาน/ทีมงาน</div><div><h2 class="sec-h">' + esc(c.about.title) + '</h2><p class="muted">' + esc(c.about.text) + '</p><div class="pts">' +
       (c.about.points || []).map(function (p) { return '<div class="pt"><i aria-hidden="true">✓</i><div><b>' + esc(p.t) + '</b><br><span>' + esc(p.d) + '</span></div></div>'; }).join('') + '</div></div>');
@@ -104,6 +111,28 @@
     });
   }
 
+  // สไลด์แบนเนอร์: เลื่อนเองทุก 6 วินาที หยุดเมื่อเอาเมาส์ชี้/โฟกัส/แท็บถูกซ่อน, ปัดซ้าย-ขวาบนมือถือ, เคารพการตั้งค่าลดการเคลื่อนไหว
+  function initSlider(el, n) {
+    if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
+    if (!el || n < 2) return;
+    var slides = el.querySelectorAll('.slide'), dots = el.querySelectorAll('.sl-dot'), cur = 0, paused = false, x0 = null;
+    function show(i) {
+      cur = (i + n) % n;
+      Array.prototype.forEach.call(slides, function (s, k) { s.classList.toggle('on', k === cur); if (k === cur) s.removeAttribute('aria-hidden'); else s.setAttribute('aria-hidden', 'true'); });
+      Array.prototype.forEach.call(dots, function (d, k) { d.classList.toggle('on', k === cur); });
+    }
+    el.querySelector('.sl-arrow.prev').onclick = function () { show(cur - 1); };
+    el.querySelector('.sl-arrow.next').onclick = function () { show(cur + 1); };
+    Array.prototype.forEach.call(dots, function (d, k) { d.onclick = function () { show(k); }; });
+    el.addEventListener('mouseenter', function () { paused = true; });
+    el.addEventListener('mouseleave', function () { paused = false; });
+    el.addEventListener('focusin', function () { paused = true; });
+    el.addEventListener('focusout', function () { paused = false; });
+    el.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    el.addEventListener('touchend', function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1)); }, { passive: true });
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    heroTimer = setInterval(function () { if (!paused && !document.hidden) show(cur + 1); }, 6000);
+  }
   function render(c) {
     var page = document.body.getAttribute('data-page');
     chrome(c, page);

@@ -360,7 +360,8 @@
     if (!rows.length) return '<div class="empty">ไม่มีรายการ</div>';
     var body = rows.map(function (t) {
       var cls = t.type === 'income' ? 'income' : 'expense';
-      var link = safeUrl(t.receipt_url) ? ' <a href="' + esc(t.receipt_url) + '" target="_blank" rel="noopener">📎</a>' : '';
+      var link = !safeUrl(t.receipt_url) ? (t.has_receipt ? ' <span class="muted xs" title="มีใบเสร็จ แต่ลิงก์ยังไม่พร้อม">📎</span>' : '') :
+        (isImgUrl(t.receipt_url) ? ' <img class="thumb" src="' + esc(t.receipt_url) + '" alt="ใบเสร็จ" loading="lazy" data-zoom="' + esc(t.receipt_url) + '">' : ' <a class="chip-file" href="' + esc(t.receipt_url) + '" target="_blank" rel="noopener">📄 ใบเสร็จ</a>');
       var act = '';
       if (withActions && (can('tx', 'edit') || can('tx', 'delete'))) {
         act = '<td class="nowrap">' + (can('tx', 'edit') ? '<button class="btn small" data-edit-tx="' + esc(t.id) + '">แก้ไข</button> ' : '') + (can('tx', 'delete') ? '<button class="btn small danger" data-del-tx="' + esc(t.id) + '">ลบ</button>' : '') + '</td>';
@@ -469,8 +470,8 @@
       '<div class="field"><label>หมวด</label><select name="category" id="f-cat" required></select></div>' +
       '<div class="field"><label>งาน/โครงการ</label><select name="project_id">' + projOpts + '</select></div>' +
       '<div class="field"><label>จำนวนเงิน (บาท)</label><input type="number" name="amount" step="0.01" min="0.01" inputmode="decimal" required value="' + esc(t.amount) + '"></div>' +
-      '<div class="field"><label>ใบเสร็จ (ถ้ามี) — PDF/รูป ไม่เกิน 3 MB</label><input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp,image/*">' +
-      (edit && t.has_receipt ? '<div class="hint">มีใบเสร็จแนบอยู่แล้ว' + (safeUrl(t.receipt_url) ? ' — <a href="' + esc(t.receipt_url) + '" target="_blank" rel="noopener">เปิดดู</a>' : '') + ' · เลือกไฟล์ใหม่เพื่อแทนที่ <label style="white-space:nowrap"><input type="checkbox" name="remove_receipt"> ลบใบเสร็จ</label></div>' : '') + '</div>' +
+      '<div class="field"><label>ใบเสร็จ (ถ้ามี) — PDF/รูป ไม่เกิน 3 MB</label><input type="file" name="receipt" data-prev accept=".pdf,.jpg,.jpeg,.png,.webp,image/*"><div class="prev">' + (edit && t.has_receipt ? (isImgUrl(t.receipt_url) ? prevBox(t.receipt_url, 'ใบเสร็จเดิม') : (safeUrl(t.receipt_url) ? '<a class="chip-file" href="' + esc(t.receipt_url) + '" target="_blank" rel="noopener">📄 เปิดใบเสร็จเดิม</a>' : '')) : '') + '</div>' +
+      (edit && t.has_receipt ? '<div class="hint">มีใบเสร็จแนบอยู่แล้ว · เลือกไฟล์ใหม่เพื่อแทนที่ <label style="white-space:nowrap"><input type="checkbox" name="remove_receipt"> ลบใบเสร็จ</label></div>' : '') + '</div>' +
       '<div class="field full"><label>รายละเอียด</label><textarea name="description" rows="2">' + esc(t.description) + '</textarea></div></div>',
       function (form) {
         var v = formVals(form), file = form.elements.receipt.files[0];
@@ -661,6 +662,54 @@
       fr.onerror = function () { reject(new Error('อ่านไฟล์ไม่ได้')); };
       fr.readAsDataURL(file);
     });
+  }
+  // ---------- ภาพตัวอย่าง (Preview) ----------
+  function isImgUrl(u) { return /\.(jpe?g|png|webp|gif)(\?|#|$)/i.test(String(u || '')); }
+  function driveImg(u) {
+    var m = String(u || '').match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?(?:[^#]*&)?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})/i);
+    return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w800' : u;
+  }
+  function zoomImg(url) {
+    var bg = document.createElement('div');
+    bg.className = 'lightbox';
+    bg.innerHTML = '<div class="lb-box"><img alt="ภาพขยาย" src="' + esc(url) + '"><div class="lb-bar"><a href="' + esc(url) + '" target="_blank" rel="noopener">เปิดในแท็บใหม่ ↗</a><button type="button" class="btn small" data-lb-close>ปิด</button></div></div>';
+    bg.addEventListener('click', function (e) { if (e.target === bg || e.target.hasAttribute('data-lb-close')) bg.remove(); });
+    document.body.appendChild(bg);
+  }
+  function prevBox(url, label) {
+    if (!safeUrl(url) && !/^blob:/.test(url)) return '';
+    return isImgUrl(url) || /^blob:/.test(url) ? '<img class="prev-img" src="' + esc(url) + '" alt="' + esc(label || 'ตัวอย่าง') + '" data-zoom="' + esc(url) + '">' : '';
+  }
+  // เลือกไฟล์แล้วโชว์ตัวอย่างทันที (รูป = ภาพ, PDF/ไฟล์อื่น = ชื่อไฟล์+ขนาด)
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (!el.matches || !el.matches('input[type=file][data-prev]')) return;
+    var box = el.parentNode.querySelector('.prev');
+    if (!box) return;
+    if (box._u) { URL.revokeObjectURL(box._u); box._u = null; }
+    var f = el.files[0];
+    if (!f) { box.innerHTML = ''; return; }
+    if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif)$/i.test(f.name)) {
+      box._u = URL.createObjectURL(f);
+      box.innerHTML = '<img class="prev-img" src="' + box._u + '" alt="ตัวอย่างรูปที่เลือก" data-zoom="' + box._u + '"><div class="xs muted">' + esc(f.name) + ' · ' + fmtBytes(f.size) + ' — ระบบจะย่อรูปให้อัตโนมัติก่อนอัปโหลด</div>';
+    } else box.innerHTML = '<div class="prev-file">📄 ' + esc(f.name) + ' · ' + fmtBytes(f.size) + '</div>';
+  });
+  // ช่องลิงก์รูปใน CMS: พิมพ์/วางแล้วโชว์ตัวอย่างทันที
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el.matches || !el.matches('input[data-imgprev]')) return;
+    var box = el.parentNode.querySelector('.prev');
+    if (box) box.innerHTML = cmsPrev(el.value);
+  });
+  document.addEventListener('click', function (e) {
+    var z = e.target.closest && e.target.closest('[data-zoom]');
+    if (z) { e.preventDefault(); zoomImg(z.getAttribute('data-zoom')); }
+  });
+  function cmsPrev(v) {
+    v = String(v || '').trim();
+    if (!v) return '<div class="xs muted">ยังไม่ได้ใส่ลิงก์ — เว็บไซต์จะแสดงกรอบว่างแทนรูป</div>';
+    if (!/^https?:\/\//i.test(v)) return '<div class="xs" style="color:#DC2626">ลิงก์ต้องขึ้นต้นด้วย https://</div>';
+    return '<img class="prev-img" src="' + esc(driveImg(v)) + '" alt="ตัวอย่างรูป" data-zoom="' + esc(driveImg(v)) + '" onerror="this.outerHTML=\'<div class=&quot;xs&quot; style=&quot;color:#DC2626&quot;>โหลดรูปไม่ได้ — ถ้าเป็น Google Drive ให้ตรวจว่าแชร์เป็น “ทุกคนที่มีลิงก์” แล้ว</div>\'">';
   }
   // ---------- เตรียมไฟล์อัปโหลด: ตรวจชนิด/ขนาด และย่อรูปจากมือถือก่อนส่ง (ประหยัดโควต้า) ----------
   var RECEIPT_MAX = 3 * 1024 * 1024, DOC_MAX = 5 * 1024 * 1024;
@@ -1099,7 +1148,8 @@
     else if (!docs.length) docCard += '<div class="empty">ยังไม่มีเอกสาร</div>';
     else docCard += docs.map(function (d) {
       var nm = safeUrl(d.url) ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener" class="doc-name">' + esc(d.name) + '</a>' : '<span class="doc-name">' + esc(d.name) + '</span>';
-      return '<div class="doc-row"><span class="doc-ico">📄</span><div style="flex:1;min-width:0">' + nm + '<div class="xs muted">' + esc(d.type || '-') + ' · ' + fmtDate(d.created_at) + '</div></div>' +
+      var ico = isImgUrl(d.url) ? '<img class="thumb" src="' + esc(d.url) + '" alt="" loading="lazy" data-zoom="' + esc(d.url) + '">' : '<span class="doc-ico">📄</span>';
+      return '<div class="doc-row">' + ico + '<div style="flex:1;min-width:0">' + nm + '<div class="xs muted">' + esc(d.type || '-') + ' · ' + fmtDate(d.created_at) + '</div></div>' +
         (can('docs', 'delete') ? '<button class="icon-btn danger" aria-label="ลบเอกสาร" data-doc-del="' + esc(d.id) + '">🗑</button>' : '') + '</div>';
     }).join('');
     docCard += '<div class="hint" style="border-top:1px solid #f3f5f9;padding-top:10px;margin-top:4px">อัปโหลดไฟล์ (ไม่เกิน 5 MB) หรือแนบลิงก์ Google Drive</div></div>';
@@ -1143,7 +1193,7 @@
     modal('เพิ่มเอกสาร',
       '<div class="form-grid"><div class="field full"><label>ชื่อเอกสาร</label><input name="name" id="doc-name"></div>' +
       '<div class="field full"><label>ประเภท</label><select name="type">' + typeOpts + '</select></div>' +
-      '<div class="field full"><label>อัปโหลดไฟล์ (ไม่เกิน 5 MB · รูปหน้างาน/งานเสร็จต้องเป็นไฟล์รูป)</label><input type="file" name="file" id="doc-file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"></div>' +
+      '<div class="field full"><label>อัปโหลดไฟล์ (ไม่เกิน 5 MB · รูปหน้างาน/งานเสร็จต้องเป็นไฟล์รูป)</label><input type="file" name="file" id="doc-file" data-prev accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"><div class="prev"></div></div>' +
       '<div class="field full"><label>หรือแนบลิงก์ (Google Drive ฯลฯ)</label><input type="url" name="url" placeholder="https://"></div></div>',
       function (form) {
         var v = formVals(form), file = form.elements.file.files[0];
@@ -1243,7 +1293,7 @@
 
   // ---------- เว็บไซต์ (CMS) ----------
   var CMS_TABS = {
-    banners: { label: 'แบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กด้านบน', 'text'], ['subtitle', 'คำอธิบาย', 'textarea'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    banners: { label: 'แบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กเหนือหัวข้อ (ไม่บังคับ)', 'text', 'ข้อความสั้น ๆ ในกรอบเม็ดยาเล็ก ๆ ที่อยู่เหนือหัวข้อใหญ่ของแบนเนอร์หน้าแรกของเว็บไซต์ เช่น “งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ” ใช้บอกหมวดงานแบบสั้น ๆ ถ้าไม่ต้องการ เว้นว่างไว้ ป้ายจะไม่แสดง', 'เช่น งานโลหะ · สเตนเลส'], ['subtitle', 'คำอธิบาย', 'textarea'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     services: { label: 'บริการ', list: true, title: 'title', sub: 'chips', fields: [['title', 'ชื่อบริการ', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['chips', 'จุดเด่น (คั่นด้วยจุลภาค)', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     posts: { label: 'ผลงาน/บทความ', list: true, title: 'title', sub: 'category', fields: [['title', 'ชื่อผลงาน/บทความ', 'text'], ['category', 'หมวด', 'text'], ['year', 'ปี', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['body', 'เนื้อหา', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     contact: { label: 'ข้อมูลติดต่อ', fields: [['address', 'ที่อยู่', 'textarea'], ['phone', 'โทรศัพท์', 'text'], ['line', 'LINE ID', 'text'], ['email', 'อีเมล', 'text'], ['hours', 'เวลาทำการ', 'text'], ['map_embed_url', 'ลิงก์ฝังแผนที่ (Google Maps Embed https://)', 'url']] },
@@ -1256,8 +1306,9 @@
     var k = f[0], t = f[2], id = 'cf-' + k;
     if (t === 'checkbox') return '<div class="field full"><label class="chk"><input type="checkbox" name="' + k + '"' + (v !== false && v !== 'false' ? ' checked' : '') + '> ' + esc(f[1]) + '</label></div>';
     if (t === 'textarea') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><textarea id="' + id + '" name="' + k + '" rows="3">' + esc(v) + '</textarea></div>';
-    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span></label><input id="' + id + '" name="' + k + '" type="text" inputmode="url" placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '"><div class="hint">วางลิงก์รูปได้ทั้งจาก Google Drive หรือเว็บอื่น (ต้องเป็นลิงก์ที่เปิดดูได้ทุกคน) — เอาเมาส์ชี้ ⓘ เพื่อดูวิธี</div></div>';
-    return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><input id="' + id + '" name="' + k + '" type="text" value="' + esc(v) + '"></div>';
+    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span></label><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '"><div class="prev">' + cmsPrev(v) + '</div><div class="hint">วางลิงก์รูปได้ทั้งจาก Google Drive หรือเว็บอื่น (ต้องเป็นลิงก์ที่เปิดดูได้ทุกคน) — เอาเมาส์ชี้ ⓘ เพื่อดูวิธี</div></div>';
+    var tip = f[3] ? ' <span class="tip" tabindex="0" role="img" aria-label="คำอธิบาย" data-tip="' + esc(f[3]) + '">ⓘ</span>' : '';
+    return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + tip + '</label><input id="' + id + '" name="' + k + '" type="text" value="' + esc(v) + '"' + (f[4] ? ' placeholder="' + esc(f[4]) + '"' : '') + '></div>';
   }
   function cmsRead(form, def) {
     var o = {};

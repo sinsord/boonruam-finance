@@ -361,3 +361,14 @@ table.rm th:first-child, table.rm td:first-child { text-align: left; font-weight
 .tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #e8eef7; color: #2E6BB8; font-size: 13px; cursor: help; vertical-align: middle; font-style: normal; }
 .tip::after { content: attr(data-tip); display: none; position: absolute; left: 0; top: 26px; z-index: 50; width: min(380px, 78vw); padding: 10px 12px; border-radius: 10px; background: #1E3A5F; color: #fff; font-size: 13px; font-weight: 400; line-height: 1.55; text-align: left; box-shadow: 0 8px 24px rgba(15, 30, 55, .25); white-space: normal; }
 .tip:hover::after, .tip:focus::after { display: block; }
+
+/* ภาพตัวอย่าง / thumbnail / ขยายภาพ */
+.prev { margin-top: 8px; }
+.prev-img { display: block; max-width: 100%; max-height: 200px; border-radius: 10px; border: 1px solid #e0e7f0; cursor: zoom-in; background: #f4f7fb; }
+.prev-file, .chip-file { display: inline-block; padding: 6px 10px; border-radius: 8px; background: #eef4fc; color: #2E6BB8; font-size: 13px; text-decoration: none; }
+.thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 7px; border: 1px solid #e0e7f0; vertical-align: middle; margin-left: 6px; cursor: zoom-in; background: #f4f7fb; }
+.lightbox { position: fixed; inset: 0; z-index: 200; background: rgba(10, 20, 35, .82); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.lb-box { max-width: min(96vw, 900px); max-height: 94vh; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.lb-box img { max-width: 100%; max-height: 80vh; border-radius: 10px; background: #fff; }
+.lb-bar { display: flex; gap: 14px; align-items: center; color: #fff; }
+.lb-bar a { color: #cfe0f5; }
