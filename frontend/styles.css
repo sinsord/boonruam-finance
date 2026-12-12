@@ -390,3 +390,10 @@ table.rm th:first-child, table.rm td:first-child { text-align: left; font-weight
   table.cardify td:not([data-l]) { justify-content: flex-end; padding-top: 8px; }
   table.cardify td:not([data-l])::before { content: none; }
 }
+
+/* ฟอร์มกว้างขึ้นบนจอคอม + tooltip ไม่ล้นกรอบ */
+@media (min-width: 900px) { .modal { max-width: 780px; padding: 24px 28px; } .modal .prev-img { max-height: 220px; } }
+.modal { overflow-x: hidden; }
+.field label { position: relative; }
+.tip { position: static; }
+.tip::after { left: 0; right: 0; width: auto; max-width: 100%; top: 100%; margin-top: 6px; }
