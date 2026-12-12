@@ -11,7 +11,7 @@
     cats: [], projects: [],
     view: 'dashboard', projId: '',
     group: 'month', dFrom: '', dTo: '',
-    txFilter: { type: '', category: '', project_id: '', from: '', to: '', q: '' },
+    txFilter: { type: '', category: '', project_id: '', from: '', to: '', q: '' }, txPage: 1,
     charts: [],
     importRows: null, importName: ''
   };
@@ -112,7 +112,7 @@
     else rows = 'aud (Channel ID): ' + ti.aud + '<br>หมดอายุ: ' + esc(ti.exp) + (ti.expired ? ' (หมดอายุแล้ว)' : '') + '<br>iss: ' + esc(ti.iss);
     $app.innerHTML = '<div class="center-screen">' + logoSvg(100, true) + '<h2>เข้าสู่ระบบไม่สำเร็จ</h2>' +
       '<p>' + esc((e && e.message) || 'ยืนยันตัวตนไม่ผ่าน') + '</p>' +
-      '<p style="font-size:12px;text-align:left;background:#fff;padding:10px;border-radius:8px;word-break:break-all">' + rows + '</p>' +
+      '<p style="font-size:12px;text-align:left;background:#fff;color:#1A2332;padding:10px;border-radius:8px;word-break:break-all">' + rows + '</p>' +
       '<button class="btn" id="btn-relogin">ออกจากระบบแล้วลองใหม่</button></div>';
     document.getElementById('btn-relogin').onclick = function () {
       sessionStorage.removeItem('relogin');
@@ -127,12 +127,53 @@
   }
 
   // ---------- โลโก้ (placeholder) ----------
+  function gearTeeth(n, r0, w, h, cx) {
+    var s = '';
+    for (var i = 0; i < n; i++) s += '<rect x="' + (cx - w / 2) + '" y="' + r0 + '" width="' + w + '" height="' + h + '" rx="1.4" transform="rotate(' + (i * 360 / n) + ' ' + cx + ' ' + cx + ')"/>';
+    return s;
+  }
+  // full=true → ตราวงรีเต็มใบ (หน้าล็อกอิน) / false → ตราเฟืองย่อ (เมนูข้าง)
   function logoSvg(size, full) {
-    return '<svg class="' + (full ? 'logo-full' : '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 64 64" role="img" aria-label="บุญรวมการช่าง">' +
-      '<rect width="64" height="64" rx="14" fill="#1E3A5F"/>' +
-      '<circle cx="32" cy="32" r="20" fill="none" stroke="#2E6BB8" stroke-width="6" stroke-dasharray="6 4"/>' +
-      '<circle cx="32" cy="32" r="14" fill="#152A46"/>' +
-      '<text x="32" y="41" font-size="24" font-weight="700" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif">R</text></svg>';
+    if (full) {
+      return '<svg class="logo-full" width="' + size + '" height="' + size + '" viewBox="0 0 200 200" role="img" aria-label="ตราบริษัท บุญรวมการช่าง จำกัด">' +
+        '<defs><path id="topArc" d="M 24 100 A 76 76 0 0 1 176 100"/><path id="botArc" d="M 176 100 A 76 76 0 0 1 24 100"/></defs>' +
+        '<circle cx="100" cy="100" r="96" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="100" cy="100" r="90" fill="none" stroke="#fff"/>' +
+        '<circle cx="100" cy="100" r="56" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="19" cy="100" r="2.4" fill="#fff"/><circle cx="181" cy="100" r="2.4" fill="#fff"/>' +
+        '<text fill="#fff" font-family="Prompt,sans-serif" font-size="13.5" font-weight="600" letter-spacing=".5"><textPath href="#topArc" startOffset="50%" text-anchor="middle">บริษัท บุญรวมการช่าง จำกัด</textPath></text>' +
+        '<text fill="#fff" font-family="Prompt,sans-serif" font-size="9" font-weight="500" letter-spacing="1.5"><textPath href="#botArc" startOffset="50%" text-anchor="middle">BOONRUAM KRANCHANG CO.,LTD.</textPath></text>' +
+        '<g fill="#fff" aria-hidden="true">' + gearTeeth(12, 49, 9, 13, 100) + '</g>' +
+        '<circle cx="100" cy="100" r="40" fill="#fff"/><text x="100" y="101" fill="#1E3A5F" font-family="Prompt,sans-serif" font-size="46" font-weight="700" text-anchor="middle" dominant-baseline="central">R</text></svg>';
+    }
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 100" role="img" aria-label="บุญรวมการช่าง">' +
+      '<g fill="#fff">' + gearTeeth(8, 11, 8, 12, 50) + '</g><circle cx="50" cy="50" r="27" fill="#fff"/>' +
+      '<text x="50" y="51" fill="#152A46" font-family="Prompt,sans-serif" font-size="30" font-weight="700" text-anchor="middle" dominant-baseline="central">R</text></svg>';
+  }
+  var ICONS = {
+    dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    tx: '<path d="M3 6h18M3 12h18M3 18h12"/>',
+    projects: '<path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6"/>',
+    audit: '<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>',
+    users: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 7.5a3 3 0 0 1 0 5.8M18.5 20a5 5 0 0 0-3-4.6"/>',
+    roles: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    cms: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    logout: '<path d="M15 17l5-5-5-5M20 12H9M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/>'
+  };
+  function icon(name, size) {
+    return '<svg width="' + (size || 19) + '" height="' + (size || 19) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+  }
+  var VIEW_TITLE = {
+    dashboard: ['ภาพรวมการเงิน', ''], tx: ['รายการรับ-จ่าย', ''], projects: ['จัดการโครงการ', 'ภาพรวมมูลค่า ต้นทุน กำไร และทีมงานของทุกโครงการ'],
+    project: ['รายละเอียดโครงการ', ''], audit: ['ประวัติการใช้งาน', 'บันทึกว่าใครทำอะไรกับข้อมูลเมื่อไหร่'], users: ['จัดการผู้ใช้', 'เฉพาะเจ้าของระบบ'], roles: ['สิทธิ์การเข้าถึง', 'Role Matrix — สิทธิ์ตามบทบาท'], cms: ['เว็บไซต์ (CMS)', 'แก้ไขเนื้อหาเว็บไซต์สาธารณะของบริษัท']
+  };
+  function setHead(sub) {
+    var t = VIEW_TITLE[S.view] || ['', ''];
+    var h = document.getElementById('hd-title'), s = document.getElementById('hd-sub');
+    if (h) h.textContent = t[0];
+    if (s) s.textContent = sub != null ? sub : t[1];
+  }
+  function thaiDateLong(d) {
+    var M = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+    return d.getDate() + ' ' + M[d.getMonth()] + ' ' + (d.getFullYear() + 543);
   }
 
   // ---------- หน้าเต็มจอ ----------
@@ -140,9 +181,11 @@
     $app.innerHTML = '<div class="center-screen"><div class="spinner"></div><p>' + esc(text || 'กำลังโหลด...') + '</p></div>';
   }
   function showLogin() {
-    $app.innerHTML = '<div class="center-screen">' + logoSvg(180, true) +
-      '<div><h1>ระบบบริหารการเงินภายในบริษัท</h1><p style="margin:6px auto 0">บุญรวมการช่าง จำกัด</p></div>' +
-      '<button class="btn line" id="btn-login">เข้าสู่ระบบด้วย LINE</button></div>';
+    $app.innerHTML = '<div class="center-screen login">' + logoSvg(196, true) +
+      '<div><h1 class="login-h">บุญรวมการช่าง</h1><p class="login-sub">ระบบบริหารการเงินภายในบริษัท</p></div>' +
+      '<div class="login-box"><button class="btn line" id="btn-login"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#fff" d="M12 3C6.48 3 2 6.6 2 11.03c0 3.96 3.55 7.28 8.35 7.91.33.07.77.21.88.49.1.25.07.64.03.9l-.14.86c-.04.25-.2 1 .88.54 1.08-.45 5.8-3.42 7.92-5.86C21.33 14.2 22 12.72 22 11.03 22 6.6 17.52 3 12 3z"/></svg>เข้าสู่ระบบด้วย LINE</button>' +
+      '<p>ระบบใช้บัญชี LINE ของบริษัทในการยืนยันตัวตน<br>สำหรับพนักงานที่ได้รับสิทธิ์เท่านั้น</p></div>' +
+      '<p class="login-foot">© ' + (new Date().getFullYear() + 543) + ' บริษัท บุญรวมการช่าง จำกัด</p></div>';
     document.getElementById('btn-login').onclick = function () { liff.login(); };
   }
   function showPending() {
@@ -184,28 +227,35 @@
   // ---------- โครงหลัก/เมนู ----------
   function menuItems() {
     var r = role(), m = [
-      { id: 'dashboard', ico: '📊', label: 'ภาพรวม' },
-      { id: 'tx', ico: '🧾', label: 'รายการรับ-จ่าย', short: 'รายการ' },
-      { id: 'projects', ico: '🏗️', label: 'จัดการโครงการ', short: 'โครงการ' }
+      { id: 'dashboard', label: 'ภาพรวม' },
+      { id: 'tx', label: 'รายการรับ-จ่าย', short: 'รายการ' },
+      { id: 'projects', label: 'จัดการโครงการ', short: 'โครงการ' }
     ];
     if (r === 'owner' || r === 'accountant') {
-      m.push({ id: 'audit', ico: '🕑', label: 'ประวัติการใช้งาน', short: 'ประวัติ' });
+      m.push({ id: 'cms', label: 'เว็บไซต์ (CMS)', short: 'เว็บไซต์' });
+      m.push({ id: 'audit', label: 'ประวัติการใช้งาน', short: 'ประวัติ' });
     }
-    if (r === 'owner') m.push({ id: 'users', ico: '👥', label: 'จัดการผู้ใช้', short: 'ผู้ใช้' });
+    if (r === 'owner') {
+      m.push({ id: 'users', label: 'จัดการผู้ใช้', short: 'ผู้ใช้' });
+      m.push({ id: 'roles', label: 'สิทธิ์การเข้าถึง', short: 'สิทธิ์' });
+    }
     return m;
   }
-  function renderShell() {
+  function userPill() {
     var u = S.me || {};
+    var pic = safeUrl(u.picture) ? '<img class="pill-av" src="' + esc(u.picture) + '" alt="">' : '<span class="pill-av">' + esc(String(u.name || '?').charAt(0)) + '</span>';
+    return '<div class="user-pill">' + pic + '<div class="pill-t"><div class="pill-n">' + esc(u.name) + ' (' + esc(ROLE_TH[u.role] || u.role) + ')</div><div class="pill-s">เชื่อมต่อ LINE</div></div>' +
+      '<button type="button" class="pill-out" id="btn-logout" aria-label="ออกจากระบบ">' + icon('logout', 17) + '</button></div>';
+  }
+  function renderShell() {
     var nav = menuItems().map(function (m) {
-      return '<button class="nav-item" data-nav="' + m.id + '"><span class="ico">' + m.ico + '</span><span class="lg">' + esc(m.label) + '</span><span class="sm-l">' + esc(m.short || m.label) + '</span></button>';
+      return '<button class="nav-item" data-nav="' + m.id + '">' + icon(m.id) + '<span class="lg">' + esc(m.label) + '</span><span class="sm-l">' + esc(m.short || m.label) + '</span></button>';
     }).join('');
-    var pic = safeUrl(u.picture) ? '<img class="avatar" src="' + esc(u.picture) + '" alt="">' : '<span class="avatar"></span>';
     $app.innerHTML =
       '<div class="shell"><nav class="sidebar">' +
-      '<div class="brand">' + logoSvg(38) + '<div class="brand-title">บุญรวมการช่าง<small>ระบบการเงิน</small></div></div>' + nav +
-      '<div class="spacer"></div><div class="me-box">' + pic + '<div><div class="name">' + esc(u.name) + '</div><div class="role">' + esc(ROLE_TH[u.role] || u.role) + '</div></div></div></nav>' +
-      '<div style="flex:1;min-width:0"><div class="topbar"><div class="l">' + logoSvg(28) + '<b class="brand-title">บุญรวมการช่าง</b></div>' +
-      '<div style="font-size:12px;opacity:.85">' + esc(u.name) + ' · ' + esc(ROLE_TH[u.role] || u.role) + '</div></div>' +
+      '<div class="brand">' + logoSvg(40) + '<div class="brand-title">บุญรวมการช่าง<small>ระบบบริหารการเงิน</small></div></div>' + nav +
+      '<div class="spacer"></div><div class="side-foot">สถานะระบบ: ปกติ</div></nav>' +
+      '<div style="flex:1;min-width:0"><header class="topbar"><div><h1 id="hd-title"></h1><p id="hd-sub"></p></div>' + userPill() + '</header>' +
       '<main class="main" id="main"></main></div></div>';
     var allowed = menuItems().map(function (m) { return m.id; });
     if (allowed.indexOf(S.view) < 0) S.view = 'dashboard';
@@ -220,7 +270,8 @@
     var main = document.getElementById('main');
     main.innerHTML = '<div class="empty"><div class="spinner" style="margin:0 auto"></div></div>';
     window.scrollTo(0, 0);
-    var fn = { dashboard: viewDashboard, tx: viewTx, projects: viewProjects, project: viewProject, audit: viewAudit, users: viewUsers }[view];
+    setHead();
+    var fn = { dashboard: viewDashboard, tx: viewTx, projects: viewProjects, project: viewProject, audit: viewAudit, users: viewUsers, roles: viewRoles, cms: viewCms }[view];
     Promise.resolve().then(fn).catch(function (e) {
       main.innerHTML = '<div class="empty">โหลดข้อมูลไม่สำเร็จ</div>';
       handleErr(e);
@@ -239,20 +290,23 @@
       var segs = [['day', 'วัน'], ['month', 'เดือน'], ['year', 'ปี']].map(function (g) {
         return '<button data-group="' + g[0] + '" class="' + (S.group === g[0] ? 'on' : '') + '">' + g[1] + '</button>';
       }).join('');
+      setHead('ข้อมูล ณ วันที่ ' + thaiDateLong(new Date()));
       main().innerHTML =
-        '<div class="page-head"><h2>ภาพรวมการเงิน</h2><div class="seg">' + segs + '</div></div>' +
-        '<div class="filters"><div class="field"><label>ตั้งแต่วันที่</label><input type="date" id="d-from" value="' + esc(S.dFrom) + '"></div>' +
-        '<div class="field"><label>ถึงวันที่</label><input type="date" id="d-to" value="' + esc(S.dTo) + '"></div></div>' +
+        '<div class="dash-bar"><div class="seg">' + segs + '</div>' +
+        '<div class="dash-range"><div class="field"><label>ตั้งแต่วันที่</label><input type="date" id="d-from" value="' + esc(S.dFrom) + '"></div>' +
+        '<div class="field"><label>ถึงวันที่</label><input type="date" id="d-to" value="' + esc(S.dTo) + '"></div></div></div>' +
         '<div class="kpis">' +
-        kpi('ยอดคงเหลือ', d.balance, '') + kpi('รายรับ', d.income, 'in') + kpi('รายจ่าย', d.expense, 'out') + kpi('กำไร', d.profit, '') + '</div>' +
-        '<div class="grid2"><div class="card"><h3>รายรับ-รายจ่าย</h3><div class="chart-box"><canvas id="ch-line"></canvas></div></div>' +
-        '<div class="card"><h3>รายจ่ายตามหมวด</h3><div class="chart-box"><canvas id="ch-cat"></canvas></div></div></div>' +
-        '<div class="card"><h3>รายการล่าสุด</h3>' + txTable(txs.slice(0, 10), false) + '</div>';
+        kpi('ยอดเงินคงเหลือ', d.balance, '', '#1E3A5F', '') + kpi('รายรับ', d.income, 'in', '#16A34A', 'var(--income)') +
+        kpi('รายจ่าย', d.expense, 'out', '#DC2626', 'var(--expense)') + kpi('กำไร', d.profit, '', '#2E6BB8', '#1E3A5F') + '</div>' +
+        '<div class="grid2"><div class="card"><h3>แนวโน้มรายรับ-รายจ่าย</h3><div class="chart-box"><canvas id="ch-line"></canvas></div></div>' +
+        '<div class="card"><h3>รายจ่ายตามหมวดหมู่</h3><div class="chart-box"><canvas id="ch-cat"></canvas></div></div></div>' +
+        '<div class="card" style="padding:4px 4px 8px"><div class="between" style="padding:16px 18px 10px"><h3 style="margin:0">รายการล่าสุด</h3><a href="#" class="plink-blue" data-nav-go="tx">ดูทั้งหมด →</a></div>' + txTable(txs.slice(0, 10), false) + '</div>';
       drawCharts(d);
     });
   }
-  function kpi(label, v, cls) {
-    return '<div class="kpi ' + cls + '"><div class="label">' + esc(label) + '</div><div class="val">฿' + money(v) + '</div></div>';
+  function kpi(label, v, cls, dot, color) {
+    return '<div class="kpi ' + cls + '"><div class="label"><span class="dot" style="background:' + (dot || '#1E3A5F') + '"></span>' + esc(label) + '</div>' +
+      '<div class="val"' + (color ? ' style="color:' + color + '"' : '') + '>฿' + money0(v) + '</div></div>';
   }
   function drawCharts(d) {
     if (typeof Chart === 'undefined') return;
@@ -294,13 +348,14 @@
       if (withActions && isWriter()) {
         act = '<td class="nowrap"><button class="btn small" data-edit-tx="' + esc(t.id) + '">แก้ไข</button> <button class="btn small danger" data-del-tx="' + esc(t.id) + '">ลบ</button></td>';
       } else if (withActions) act = '<td></td>';
-      return '<tr><td class="nowrap">' + fmtDate(t.date) + '</td><td><span class="badge ' + (t.type === 'income' ? 'green' : 'red') + '">' + typeTh(t.type) + '</span></td>' +
-        '<td>' + esc(t.category) + '</td><td>' + esc(t.description) + link + '</td><td>' + esc(projName(t.project_id)) + '</td>' +
-        '<td class="right nowrap ' + cls + '">' + (t.type === 'income' ? '+' : '-') + money(t.amount) + '</td>' + act + '</tr>';
+      return '<tr><td class="nowrap muted">' + fmtDate(t.date) + '</td><td>' + esc(t.description || '-') + link + '</td>' +
+        '<td>' + esc(t.category) + '</td><td>' + esc(projName(t.project_id)) + '</td>' +
+        '<td><span class="badge ' + (t.type === 'income' ? 'green' : 'red') + '">' + typeTh(t.type) + '</span></td>' +
+        '<td class="right nowrap amt ' + cls + '">' + (t.type === 'income' ? '+' : '−') + '฿' + money0(t.amount) + '</td>' + act + '</tr>';
     }).join('');
-    return '<div class="table-wrap"><table><thead><tr><th>วันที่</th><th>ประเภท</th><th>หมวด</th><th>รายละเอียด</th><th>งาน</th><th class="right">จำนวนเงิน</th>' + (withActions ? '<th></th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    return '<div class="table-wrap"><table class="dt"><thead><tr><th>วันที่</th><th>รายการ</th><th>หมวดหมู่</th><th>งาน/โครงการ</th><th>ประเภท</th><th class="right">จำนวนเงิน</th>' + (withActions ? '<th></th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
-  var txCache = [];
+  var txCache = [], TX_PAGE = 20;
   function viewTx() {
     var f = S.txFilter, p = {};
     Object.keys(f).forEach(function (k) { if (f[k]) p[k] = f[k]; });
@@ -313,7 +368,7 @@
     var addBtn = canAdd() ? '<button class="btn primary" id="btn-add-tx">+ เพิ่มรายการ</button>' : '';
     var impBtn = '';
     main().innerHTML =
-      '<div class="page-head"><h2>รายการรับ-จ่าย</h2><div class="actions">' + impBtn + addBtn + '</div></div>' +
+      '<div class="page-head"><div class="muted sm" id="tx-sub"></div><div class="actions">' + impBtn + addBtn + '</div></div>' +
       '<div class="card"><div class="filters">' +
       '<div class="field"><label>ตั้งแต่</label><input type="date" data-f="from" value="' + esc(f.from) + '"></div>' +
       '<div class="field"><label>ถึง</label><input type="date" data-f="to" value="' + esc(f.to) + '"></div>' +
@@ -335,7 +390,22 @@
       if (!el) return;
       var inc = 0, exp = 0;
       rows.forEach(function (t) { if (t.type === 'income') inc += num(t.amount); else exp += num(t.amount); });
-      el.innerHTML = '<p class="muted">' + rows.length + ' รายการ · รายรับ <b class="income">' + money(inc) + '</b> · รายจ่าย <b class="expense">' + money(exp) + '</b></p>' + txTable(rows, true);
+      var pages = Math.max(1, Math.ceil(rows.length / TX_PAGE));
+      if (S.txPage > pages) S.txPage = pages;
+      var from = (S.txPage - 1) * TX_PAGE, shown = rows.slice(from, from + TX_PAGE);
+      var sub = document.getElementById('tx-sub');
+      if (sub) sub.innerHTML = 'ทั้งหมด ' + rows.length + ' รายการ · รายรับ <b class="income">฿' + money0(inc) + '</b> · รายจ่าย <b class="expense">฿' + money0(exp) + '</b>';
+      var pg = '';
+      if (rows.length > TX_PAGE) {
+        pg = '<div class="pager"><span class="muted sm">แสดง ' + (from + 1) + '–' + (from + shown.length) + ' จาก ' + rows.length + ' รายการ</span><div class="pager-b">' +
+          '<button type="button" data-tx-page="' + (S.txPage - 1) + '"' + (S.txPage <= 1 ? ' disabled' : '') + ' aria-label="ก่อนหน้า">‹</button>';
+        for (var i = 1; i <= pages; i++) {
+          if (pages > 7 && i !== 1 && i !== pages && Math.abs(i - S.txPage) > 1) { if (i === 2 || i === pages - 1) pg += '<span class="muted">…</span>'; continue; }
+          pg += '<button type="button" data-tx-page="' + i + '"' + (i === S.txPage ? ' class="on"' : '') + '>' + i + '</button>';
+        }
+        pg += '<button type="button" data-tx-page="' + (S.txPage + 1) + '"' + (S.txPage >= pages ? ' disabled' : '') + ' aria-label="ถัดไป">›</button></div></div>';
+      }
+      el.innerHTML = txTable(shown, true) + pg;
     });
   }
 
@@ -498,7 +568,7 @@
         return '<option value="' + esc(s) + '"' + ((S.pst || '') === s ? ' selected' : '') + '>' + (s || 'ทั้งหมด') + '</option>';
       }).join('');
       main().innerHTML =
-        '<div class="page-head"><div><h2>จัดการโครงการ</h2><div class="muted sm">ภาพรวมมูลค่า ต้นทุน กำไร และทีมงานของทุกโครงการ</div></div></div>' +
+        
         '<div class="kpi2-row">' +
         projKpi('โครงการทั้งหมด', S.projects.length, '', 'กำลังดำเนินการ ' + run + ' · เสร็จสิ้น ' + done + ' · รอ ' + wait) +
         projKpi('มูลค่างานรวม', '฿' + money0(contract), '', 'ทุกโครงการที่ยังไม่ยกเลิก') +
@@ -651,31 +721,74 @@
   }
 
   // ---------- ประวัติ / ผู้ใช้ ----------
+  function actCls(a) {
+    a = String(a || '').toLowerCase();
+    if (/delete|ลบ|remove/.test(a)) return 'a-del';
+    if (/import|upload|นำเข้า|อัปโหลด/.test(a)) return 'a-up';
+    if (/update|edit|set|แก้|เปลี่ยน/.test(a)) return 'a-edit';
+    return 'a-add';
+  }
+  function dayLabel(iso) {
+    var d = new Date(iso); if (isNaN(d)) return String(iso).slice(0, 10);
+    var t = new Date(), y = new Date(Date.now() - 864e5);
+    var pre = d.toDateString() === t.toDateString() ? 'วันนี้ · ' : (d.toDateString() === y.toDateString() ? 'เมื่อวาน · ' : '');
+    return pre + thaiDateLong(d);
+  }
   function viewAudit() {
     return api('listAudit').then(function (rows) {
-      rows = rows || [];
-      var body = rows.map(function (r) {
-        return '<tr><td class="nowrap">' + esc(String(r.timestamp).replace('T', ' ').slice(0, 19)) + '</td><td>' + esc(r.user) + '</td><td><span class="badge">' + esc(r.action) + '</span></td><td>' + esc(r.entity) + ' ' + esc(r.entity_id) + '</td><td>' + esc(typeof r.detail === 'object' ? JSON.stringify(r.detail) : r.detail) + '</td></tr>';
-      }).join('');
-      main().innerHTML = '<div class="page-head"><h2>ประวัติการใช้งาน</h2></div><div class="card">' +
-        (rows.length ? '<div class="table-wrap"><table><thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>การกระทำ</th><th>รายการ</th><th>รายละเอียด</th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">ยังไม่มีประวัติ</div>') + '</div>';
+      rows = (rows || []).slice().sort(function (a, b) { return String(b.timestamp).localeCompare(String(a.timestamp)); });
+      var groups = [], idx = {};
+      rows.forEach(function (r) {
+        var k = String(r.timestamp).slice(0, 10);
+        if (!(k in idx)) { idx[k] = groups.length; groups.push({ k: k, ts: r.timestamp, rows: [] }); }
+        groups[idx[k]].rows.push(r);
+      });
+      main().innerHTML = groups.length ? groups.map(function (g) {
+        return '<div class="card log-card"><div class="log-day">' + esc(dayLabel(g.ts)) + '</div>' + g.rows.map(function (r) {
+          var d = typeof r.detail === 'object' ? JSON.stringify(r.detail) : (r.detail || '');
+          var time = new Date(r.timestamp), hh = isNaN(time) ? String(r.timestamp).slice(11, 16) : ('0' + time.getHours()).slice(-2) + ':' + ('0' + time.getMinutes()).slice(-2);
+          return '<div class="log-row"><span class="avatar-s own" style="background:#2E6BB8">' + esc(String(r.user || '?').charAt(0)) + '</span>' +
+            '<div class="log-b"><div><b>' + esc(r.user) + '</b> <span class="act ' + actCls(r.action) + '">' + esc(r.action) + '</span></div>' +
+            '<div class="muted sm">' + esc((r.entity || '') + ' ' + (r.entity_id || '')) + (d ? ' · ' + esc(d) : '') + '</div></div><span class="muted sm">' + hh + '</span></div>';
+        }).join('') + '</div>';
+      }).join('') : '<div class="card empty">ยังไม่มีประวัติ</div>';
     });
   }
+  var ROLE_CLS = { owner: 'r-owner', accountant: 'r-acc', staff: 'r-emp', viewer: 'r-view' };
   function viewUsers() {
     return api('listUsers').then(function (users) {
       users = users || [];
+      function isOn(u) { return u.active === true || u.active === 'TRUE' || u.active === 'true' || u.active === 1; }
+      var act = 0, pend = 0, off = 0;
+      users.forEach(function (u) { if (!ROLE_TH[u.role]) pend++; else if (isOn(u)) act++; else off++; });
       var body = users.map(function (u) {
+        var known = !!ROLE_TH[u.role], on = isOn(u);
         var opts = Object.keys(ROLE_TH).map(function (r) { return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + ROLE_TH[r] + '</option>'; }).join('');
-        if (!ROLE_TH[u.role]) opts = '<option value="' + esc(u.role) + '" selected>' + esc(u.role) + ' (รออนุมัติ)</option>' + opts;
-        var on = u.active === true || u.active === 'TRUE' || u.active === 'true' || u.active === 1;
-        var pic = safeUrl(u.picture) ? '<img class="avatar" src="' + esc(u.picture) + '" alt="">' : '<span class="avatar"></span>';
-        return '<tr><td style="display:flex;gap:8px;align-items:center">' + pic + esc(u.name) + '</td>' +
-          '<td><select data-user-role="' + esc(u.id) + '">' + opts + '</select></td>' +
-          '<td><label><input type="checkbox" data-user-active="' + esc(u.id) + '"' + (on ? ' checked' : '') + '> ' + (on ? 'ใช้งาน' : 'ปิด') + '</label></td></tr>';
+        if (!known) opts = '<option value="' + esc(u.role) + '" selected>' + esc(u.role) + ' (รออนุมัติ)</option>' + opts;
+        var pic = safeUrl(u.picture) ? '<img class="avatar" src="' + esc(u.picture) + '" alt="">' : '<span class="avatar-s own" style="background:#2E6BB8">' + esc(String(u.name || '?').charAt(0)) + '</span>';
+        var st = !known ? '<span class="stat s-pending"><span class="dot"></span>รออนุมัติ</span>' : (on ? '<span class="stat s-active"><span class="dot"></span>ใช้งานอยู่</span>' : '<span class="stat s-off"><span class="dot"></span>ปิดใช้งาน</span>');
+        return '<tr><td><div class="u-cell">' + pic + '<div><div><b>' + esc(u.name) + '</b></div>' + (S.me && String(S.me.id) === String(u.id) ? '<div class="muted xs">คุณ (บัญชีนี้)</div>' : '') + '</div></div></td>' +
+          '<td><select class="role-sel ' + (ROLE_CLS[u.role] || '') + '" data-user-role="' + esc(u.id) + '" aria-label="บทบาท">' + opts + '</select></td><td>' + st + '</td>' +
+          '<td><label class="switch"><input type="checkbox" data-user-active="' + esc(u.id) + '"' + (on ? ' checked' : '') + ' aria-label="เปิดใช้งาน"><span class="knob"></span></label></td></tr>';
       }).join('');
-      main().innerHTML = '<div class="page-head"><h2>จัดการผู้ใช้</h2></div><div class="card">' +
-        (users.length ? '<div class="table-wrap"><table><thead><tr><th>ชื่อ</th><th>สิทธิ์</th><th>สถานะ</th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">ไม่มีผู้ใช้</div>') + '</div>';
+      setHead(users.length + ' บัญชี');
+      main().innerHTML = '<div class="stat-row"><span class="stat s-active"><span class="dot"></span>ใช้งานอยู่ ' + act + '</span><span class="stat s-pending"><span class="dot"></span>รออนุมัติ ' + pend + '</span><span class="stat s-off"><span class="dot"></span>ปิดใช้งาน ' + off + '</span>' +
+        '<button class="btn small" style="margin-left:auto" data-nav-go="roles">สิทธิ์การเข้าถึง</button></div><div class="card" style="padding:4px 4px 0">' +
+        (users.length ? '<div class="table-wrap"><table class="dt"><thead><tr><th>ผู้ใช้</th><th>บทบาท</th><th>สถานะการเข้าถึง</th><th>เปิดใช้งาน</th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">ไม่มีผู้ใช้</div>') + '</div>' +
+        '<div class="note-box">ผู้ใช้ใหม่เข้าสู่ระบบด้วย LINE ครั้งแรกจะอยู่สถานะ <b>รออนุมัติ</b> — เลือกบทบาทเพื่ออนุมัติ</div>';
     });
+  }
+  var MATRIX = [
+    ['ดูภาพรวม (Dashboard)', 1, 1, 1, 1], ['ดูรายการรับ-จ่าย', 1, 1, 1, 1], ['ดูหมวดเงินเดือน', 1, 1, 0, 1],
+    ['เพิ่มรายจ่าย', 1, 1, 1, 0], ['เพิ่มรายรับ', 1, 1, 0, 0], ['แก้ไข/ลบรายการ', 1, 1, 0, 0],
+    ['จัดการโครงการ ทีมงาน เอกสาร', 1, 1, 0, 0], ['นำเข้า Excel', 1, 1, 0, 0], ['ดูประวัติการใช้งาน', 1, 1, 0, 0], ['จัดการผู้ใช้', 1, 0, 0, 0]
+  ];
+  function viewRoles() {
+    var head = ['เจ้าของระบบ', 'ฝ่ายบัญชี', 'พนักงาน', 'ผู้ดูข้อมูล'];
+    main().innerHTML = '<div class="card" style="padding:4px 4px 0"><div class="table-wrap"><table class="dt matrix"><thead><tr><th>สิทธิ์</th>' + head.map(function (h) { return '<th class="center">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      MATRIX.map(function (r) {
+        return '<tr><td>' + esc(r[0]) + '</td>' + [1, 2, 3, 4].map(function (i) { return '<td class="center">' + (r[i] ? '<span class="yes" aria-label="ทำได้">✓</span>' : '<span class="no" aria-label="ทำไม่ได้">—</span>') + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div></div><div class="note-box">ตารางนี้เป็นสรุปเพื่ออ้างอิง — สิทธิ์จริงถูกบังคับที่แบ็กเอนด์ ตามบทบาทที่กำหนดในเมนู “จัดการผู้ใช้”</div>';
   }
 
   // ---------- หน้าจัดการโครงการ (รายละเอียดรายโครงการ) ----------
@@ -701,6 +814,7 @@
       var txs = visibleTx(r[2] || []);
       txs.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
       PD = { proj: p, profit: r[1] || {}, txs: txs, members: r[3], docs: r[4] };
+      setHead(p.name);
       txCache = txs;
       renderProject();
     });
@@ -896,10 +1010,102 @@
     if (t.hasAttribute('data-pj-import')) return importProjectTx();
   });
 
+  // ---------- เว็บไซต์ (CMS) ----------
+  var CMS_TABS = {
+    banners: { label: 'แบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กด้านบน', 'text'], ['subtitle', 'คำอธิบาย', 'textarea'], ['cta_label', 'ข้อความปุ่ม', 'text'], ['cta_url', 'ลิงก์ปุ่ม (เช่น contact.html หรือ https://...)', 'url'], ['image_url', 'ลิงก์รูปภาพ (https://)', 'url'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    services: { label: 'บริการ', list: true, title: 'title', sub: 'chips', fields: [['title', 'ชื่อบริการ', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['chips', 'จุดเด่น (คั่นด้วยจุลภาค)', 'text'], ['image_url', 'ลิงก์รูปภาพ (https://)', 'url'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    posts: { label: 'ผลงาน/บทความ', list: true, title: 'title', sub: 'category', fields: [['title', 'ชื่อผลงาน/บทความ', 'text'], ['category', 'หมวด', 'text'], ['year', 'ปี', 'text'], ['image_url', 'ลิงก์รูปภาพ (https://)', 'url'], ['body', 'เนื้อหา', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    contact: { label: 'ข้อมูลติดต่อ', fields: [['address', 'ที่อยู่', 'textarea'], ['phone', 'โทรศัพท์', 'text'], ['line', 'LINE ID', 'text'], ['email', 'อีเมล', 'text'], ['hours', 'เวลาทำการ', 'text'], ['map_embed_url', 'ลิงก์ฝังแผนที่ (Google Maps Embed https://)', 'url']] },
+    seo: { label: 'SEO', fields: [['title', 'ชื่อหน้า (title)', 'text'], ['description', 'คำอธิบาย (description)', 'textarea'], ['keywords', 'คำค้น (keywords)', 'text']] },
+    messages: { label: 'ข้อความจากลูกค้า' }
+  };
+  var CMSD = { tab: 'banners', data: null, msgs: null };
+  function cmsField(f, v) {
+    var k = f[0], t = f[2], id = 'cf-' + k;
+    if (t === 'checkbox') return '<div class="field full"><label class="chk"><input type="checkbox" name="' + k + '"' + (v !== false && v !== 'false' ? ' checked' : '') + '> ' + esc(f[1]) + '</label></div>';
+    if (t === 'textarea') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><textarea id="' + id + '" name="' + k + '" rows="3">' + esc(v) + '</textarea></div>';
+    return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><input id="' + id + '" name="' + k + '" type="' + (t === 'url' ? 'text' : 'text') + '" value="' + esc(v) + '"></div>';
+  }
+  function cmsRead(form, def) {
+    var o = {};
+    def.fields.forEach(function (f) { var el = form.elements[f[0]]; o[f[0]] = f[2] === 'checkbox' ? el.checked : el.value.trim(); });
+    return o;
+  }
+  function cmsSave(key, value) {
+    return api('saveSiteContent', { key: key, value: value }).then(function () { CMSD.data[key] = value; toast('บันทึกแล้ว'); });
+  }
+  function viewCms() {
+    var tabs = Object.keys(CMS_TABS).map(function (k) { return '<button type="button" data-cms-tab="' + k + '" class="' + (CMSD.tab === k ? 'on' : '') + '">' + CMS_TABS[k].label + '</button>'; }).join('');
+    var load = CMSD.tab === 'messages' ? api('listContactMessages') : api('getSiteContentAdmin');
+    return load.then(function (d) {
+      if (CMSD.tab === 'messages') CMSD.msgs = d || []; else CMSD.data = d || {};
+      main().innerHTML = '<div class="seg cms-tabs">' + tabs + '</div><div id="cms-body"></div>';
+      paintCms();
+    }).catch(function (e) {
+      if (/unknown|ไม่รู้จัก|action/i.test(e && e.message || '')) { main().innerHTML = '<div class="card">' + backendHint('เว็บไซต์ (CMS)').replace('backend/ProjectExt.gs', 'backend/WebsiteExt.gs') + '</div>'; return; }
+      throw e;
+    });
+  }
+  function paintCms() {
+    var t = CMSD.tab, def = CMS_TABS[t], el = document.getElementById('cms-body'), html = '';
+    if (t === 'messages') {
+      var ms = CMSD.msgs || [];
+      html = '<div class="card" style="padding:4px 4px 0">' + (ms.length ? '<div class="table-wrap"><table class="dt"><thead><tr><th>เวลา</th><th>ผู้ติดต่อ</th><th>งานที่สนใจ</th><th>ข้อความ</th><th></th></tr></thead><tbody>' + ms.map(function (m) {
+        return '<tr><td class="nowrap muted">' + esc(String(m.created_at).replace('T', ' ').slice(0, 16)) + '</td><td><b>' + esc(m.name) + '</b><div class="muted xs">' + esc(m.phone) + (m.company ? ' · ' + esc(m.company) : '') + '</div></td><td>' + esc(m.type) + '</td><td style="max-width:360px;word-break:break-word">' + esc(m.message) + '</td>' +
+          '<td><button class="btn small" data-cms-msg="' + esc(m.id) + '" data-st="' + (m.status === 'done' ? 'new' : 'done') + '">' + (m.status === 'done' ? '✓ ติดต่อแล้ว' : 'ทำเครื่องหมายว่าติดต่อแล้ว') + '</button></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="empty">ยังไม่มีข้อความ</div>') + '</div>';
+    } else if (def.list) {
+      var items = (CMSD.data && CMSD.data[t]) || [];
+      html = '<div class="card" style="padding:4px 4px 0"><div class="between" style="padding:14px 16px 6px"><div class="muted sm">' + items.length + ' รายการ' + (items.length ? '' : ' — ยังไม่มีรายการ เว็บไซต์จะแสดงเนื้อหาตั้งต้น') + '</div><button class="btn small primary" data-cms-add>+ เพิ่ม</button></div>' +
+        (items.length ? '<div class="table-wrap"><table class="dt"><tbody>' + items.map(function (it, i) {
+          var on = it.active !== false && it.active !== 'false';
+          return '<tr><td><b>' + esc(String(it[def.title] || '(ไม่มีชื่อ)').split('\n')[0]) + '</b><div class="muted xs">' + esc(it[def.sub] || '') + '</div></td><td><span class="badge ' + (on ? 'b-done' : 'b-wait') + '">' + (on ? 'แสดง' : 'ซ่อน') + '</span></td>' +
+            '<td class="right nowrap"><button class="icon-btn" aria-label="เลื่อนขึ้น" data-cms-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="icon-btn" aria-label="แก้ไข" data-cms-edit="' + i + '">✎</button><button class="icon-btn danger" aria-label="ลบ" data-cms-del="' + i + '">🗑</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '') + '</div>';
+    } else {
+      var obj = (CMSD.data && CMSD.data[t]) || {};
+      html = '<form class="card" id="cms-form"><div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, obj[f[0]]); }).join('') + '</div><div class="modal-foot"><button type="submit" class="btn primary">บันทึก</button></div></form>';
+    }
+    el.innerHTML = html;
+    var form = document.getElementById('cms-form');
+    if (form) form.addEventListener('submit', function (e) { e.preventDefault(); cmsSave(t, cmsRead(form, def)).catch(handleErr); });
+  }
+  function cmsEdit(idx) {
+    var t = CMSD.tab, def = CMS_TABS[t], items = ((CMSD.data && CMSD.data[t]) || []).slice(), it = idx >= 0 ? items[idx] : { active: true };
+    modal(idx >= 0 ? 'แก้ไข' + def.label : 'เพิ่ม' + def.label, '<div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, it[f[0]]); }).join('') + '</div>', function (form) {
+      var o = cmsRead(form, def);
+      if (!String(o[def.title] || '').trim()) { toast('กรุณากรอกชื่อ', true); return false; }
+      o.id = it.id || ('i' + Date.now().toString(36));
+      if (idx >= 0) items[idx] = Object.assign({}, it, o); else items.push(o);
+      return cmsSave(t, items).then(paintCms);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-cms-tab],[data-cms-add],[data-cms-edit],[data-cms-del],[data-cms-up],[data-cms-msg]');
+    if (!t || S.view !== 'cms') return;
+    var tab = CMSD.tab, items = ((CMSD.data && CMSD.data[tab]) || []).slice();
+    if (t.hasAttribute('data-cms-tab')) { CMSD.tab = t.getAttribute('data-cms-tab'); return go('cms'); }
+    if (t.hasAttribute('data-cms-add')) return cmsEdit(-1);
+    if (t.hasAttribute('data-cms-edit')) return cmsEdit(Number(t.getAttribute('data-cms-edit')));
+    if (t.hasAttribute('data-cms-del')) {
+      if (!confirm('ลบรายการนี้ออกจากเว็บไซต์?')) return;
+      items.splice(Number(t.getAttribute('data-cms-del')), 1);
+      return cmsSave(tab, items).then(paintCms).catch(handleErr);
+    }
+    if (t.hasAttribute('data-cms-up')) {
+      var i = Number(t.getAttribute('data-cms-up')); if (i < 1) return;
+      var tmp = items[i - 1]; items[i - 1] = items[i]; items[i] = tmp;
+      return cmsSave(tab, items).then(paintCms).catch(handleErr);
+    }
+    if (t.hasAttribute('data-cms-msg')) return api('setContactStatus', { id: t.getAttribute('data-cms-msg'), status: t.getAttribute('data-st') }).then(function () { go('cms'); }).catch(handleErr);
+  });
+
   // ---------- เหตุการณ์ (delegation) ----------
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-nav],[data-nav-go],[data-group],[data-edit-tx],[data-del-tx],[data-proj-detail],[data-edit-proj],#btn-add-tx,#btn-add-proj');
+    var t = e.target.closest('[data-nav],[data-nav-go],[data-tx-page],#btn-logout,[data-group],[data-edit-tx],[data-del-tx],[data-proj-detail],[data-edit-proj],#btn-add-tx,#btn-add-proj');
     if (!t) return;
+    if (t.hasAttribute('data-tx-page')) { S.txPage = Math.max(1, Number(t.getAttribute('data-tx-page')) || 1); return loadTxList().catch(handleErr); }
+    if (t.id === 'btn-logout') { try { liff.logout(); } catch (x) {} return location.reload(); }
     if (t.hasAttribute('data-nav')) return go(t.getAttribute('data-nav'));
     if (t.hasAttribute('data-nav-go')) return go(t.getAttribute('data-nav-go'));
     if (t.hasAttribute('data-group')) { S.group = t.getAttribute('data-group'); return go('dashboard'); }
@@ -924,7 +1130,7 @@
     var el = e.target;
     if (el.id === 'd-from') { S.dFrom = el.value; return go('dashboard'); }
     if (el.id === 'd-to') { S.dTo = el.value; return go('dashboard'); }
-    if (el.hasAttribute('data-f')) { S.txFilter[el.getAttribute('data-f')] = el.value; if (el.getAttribute('data-f') !== 'q') loadTxList().catch(handleErr); return; }
+    if (el.hasAttribute('data-f')) { S.txPage = 1; S.txFilter[el.getAttribute('data-f')] = el.value; if (el.getAttribute('data-f') !== 'q') loadTxList().catch(handleErr); return; }
     if (el.hasAttribute('data-user-role')) {
       return api('setUserRole', { user_id: el.getAttribute('data-user-role'), role: el.value }).then(function () { toast('เปลี่ยนสิทธิ์แล้ว'); }).catch(function (err) { handleErr(err); go('users'); });
     }
@@ -937,7 +1143,7 @@
   var qTimer;
   document.addEventListener('input', function (e) {
     if (e.target.getAttribute && e.target.getAttribute('data-f') === 'q') {
-      S.txFilter.q = e.target.value;
+      S.txFilter.q = e.target.value; S.txPage = 1;
       clearTimeout(qTimer);
       qTimer = setTimeout(function () { loadTxList().catch(handleErr); }, 400);
     }

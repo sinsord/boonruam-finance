@@ -11,6 +11,8 @@
 ## โครงสร้าง
 
 - `frontend/` — index.html, styles.css, app.js, config.js (ค่า LIFF_ID และ API_URL)
+- `website/` — เว็บไซต์สาธารณะของบริษัท (index/services/contact) ดึงเนื้อหาจาก CMS ผ่าน `site-config.js` — เป็นไซต์แยกโดเมนจากระบบหลังบ้าน
+- `backend/WebsiteExt.gs` — ส่วนเพิ่มแบ็กเอนด์ของ CMS และฟอร์มติดต่อ (ดู `backend/README.md`)
 - `.github/workflows/pages.yml` — deploy โฟลเดอร์ `frontend` ขึ้น GitHub Pages อัตโนมัติเมื่อ push เข้า `main`
 
 ## สิทธิ์การใช้งาน

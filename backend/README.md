@@ -26,3 +26,9 @@
 หมายเหตุ: ไฟล์ที่อัปโหลดเก็บใน Drive ของเจ้าของสคริปต์ (โฟลเดอร์ `BoonruamFinance_ProjectDocs`) ผู้ที่เปิดลิงก์ต้องมีสิทธิ์เข้าถึงไฟล์นั้นใน Drive
 
 ผู้จัดทำ: Wasin Saibuakham
+
+# ส่วนเพิ่มแบ็กเอนด์: เว็บไซต์บริษัท (CMS + ฟอร์มติดต่อ)
+
+ไฟล์ `WebsiteExt.gs` — วางเป็นไฟล์ใหม่ใน Apps Script แล้วต่อ route ตามคอมเมนต์หัวไฟล์ (public: `getSiteContent` ผ่าน `doGet`, `submitContact` ผ่าน `doPost` ก่อนตรวจ idToken · CMS: `getSiteContentAdmin`, `saveSiteContent`, `listContactMessages`, `setContactStatus` หลังตรวจ idToken, เฉพาะ owner/accountant) จากนั้น Deploy เวอร์ชันใหม่ ชีต `SiteContent` และ `ContactMessages` จะถูกสร้างอัตโนมัติ
+
+ใส่ URL ของ Apps Script ใน `website/site-config.js` (`API_URL`) เพื่อให้เว็บไซต์ดึงเนื้อหาจาก CMS

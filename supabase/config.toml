@@ -1,0 +1,3 @@
+# ใช้กับ Supabase CLI (ถ้าใช้) — ฟังก์ชัน api ตรวจสิทธิ์เองด้วย LINE ID token และรับคำขอสาธารณะของเว็บไซต์
+[functions.api]
+verify_jwt = false
