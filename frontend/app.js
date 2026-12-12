@@ -607,14 +607,31 @@
       '<div class="field"><label>สถานะ</label><select name="status">' + stOpts + '</select></div>' +
       '<div class="field"><label>วันเข้า onsite</label><input type="date" name="onsite_start_date" value="' + esc(isoDate(p.onsite_start_date)) + '"></div>' +
       '<div class="field"><label>วันจบงาน</label><input type="date" name="end_date" value="' + esc(isoDate(p.end_date)) + '"></div>' +
-      '<div class="field full"><label>ลิงก์ไฟล์ PO</label><input type="url" name="po_file_url" placeholder="https://" value="' + esc(p.po_file_url) + '"></div>' +
+      '<div class="field full"><label>ไฟล์ PO (อัปโหลด ไม่เกิน 5 MB)</label><input type="file" name="po_file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.doc,.docx"></div>' +
+      '<div class="field full"><label>หรือแนบลิงก์ไฟล์ PO (ถ้ามี)</label><input type="url" name="po_file_url" placeholder="https://" value="' + esc(p.po_file_url) + '"></div>' +
       '<div class="field full"><label>หมายเหตุ</label><textarea name="note" rows="2">' + esc(p.note) + '</textarea></div></div>',
       function (form) {
-        var v = formVals(form);
+        var v = formVals(form), file = form.elements.po_file.files[0];
+        delete v.po_file;
         v.contract_value = num(v.contract_value);
         if (edit) v.id = p.id;
-        return api(edit ? 'updateProject' : 'addProject', v).then(function () { toast('บันทึกแล้ว'); refreshView(); });
+        if (file && file.size > 5 * 1024 * 1024) { toast('ไฟล์ใหญ่เกิน 5 MB', true); return false; }
+        return api(edit ? 'updateProject' : 'addProject', v).then(function (r) {
+          var pid = edit ? p.id : (r && r.id);
+          if (!file || !pid) return;
+          return readB64(file).then(function (b64) {
+            return api('uploadProjectDoc', { project_id: pid, name: 'PO ' + (v.po_number || file.name), filename: file.name, type: 'PO', mime: file.type, data_base64: b64 });
+          });
+        }).then(function () { toast('บันทึกแล้ว'); refreshView(); });
       });
+  }
+  function readB64(file) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result).split(',')[1] || ''); };
+      fr.onerror = function () { reject(new Error('อ่านไฟล์ไม่ได้')); };
+      fr.readAsDataURL(file);
+    });
   }
   function openProjDetail(id) {
     api('getProjectProfit', { project_id: id }).then(function (d) {
@@ -825,8 +842,10 @@
     var profit = pf.profit != null ? num(pf.profit) : inc - exp;
     var margin = pf.margin != null ? pf.margin : p.margin;
     var pc = cv > 0 ? Math.round(exp / cv * 100) : 0;
-    var poLink = safeUrl(p.po_file_url) ? '<a href="' + esc(p.po_file_url) + '" target="_blank" rel="noopener">เปิดไฟล์ PO</a>' : '<span class="muted">—</span>';
     var members = PD.members, docs = PD.docs;
+    var poLinks = (docs || []).filter(function (d) { return d.type === 'PO' && safeUrl(d.url); }).map(function (d) { return '<a href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(d.name || 'เปิดไฟล์ PO') + '</a>'; });
+    if (safeUrl(p.po_file_url)) poLinks.push('<a href="' + esc(p.po_file_url) + '" target="_blank" rel="noopener">เปิดลิงก์ PO</a>');
+    var poLink = poLinks.length ? poLinks.join(' · ') : '<span class="muted">—</span>';
     var labor = (members || []).reduce(function (s, m) { return s + num(m.daily_wage) * num(m.days); }, 0);
 
     var html = '<div class="page-head"><div><a href="#" class="backlink" data-pj-back>‹ กลับไปรายการโครงการ</a><h2>' + esc(p.name) + '</h2>' +
@@ -916,12 +935,7 @@
         if (!name) { toast('กรุณาใส่ชื่อเอกสาร', true); return false; }
         if (!file) return api('addProjectDoc', { project_id: S.projId, name: name, type: v.type, url: v.url }).then(function () { toast('เพิ่มเอกสารแล้ว'); go('project'); });
         if (file.size > 5 * 1024 * 1024) { toast('ไฟล์ใหญ่เกิน 5 MB', true); return false; }
-        return new Promise(function (resolve, reject) {
-          var fr = new FileReader();
-          fr.onload = function () { resolve(String(fr.result).split(',')[1] || ''); };
-          fr.onerror = function () { reject(new Error('อ่านไฟล์ไม่ได้')); };
-          fr.readAsDataURL(file);
-        }).then(function (b64) {
+        return readB64(file).then(function (b64) {
           return api('uploadProjectDoc', { project_id: S.projId, name: name, filename: file.name, type: v.type, mime: file.type, data_base64: b64 });
         }).then(function () { toast('อัปโหลดแล้ว'); go('project'); });
       }, 'เพิ่ม');
