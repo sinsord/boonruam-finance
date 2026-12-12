@@ -111,8 +111,18 @@
   }
   render(DEFAULTS);
   if (CFG.API_URL) {
-    fetch(CFG.API_URL + (CFG.API_URL.indexOf('?') < 0 ? '?' : '&') + 'action=getSiteContent').then(function (r) { return r.json(); }).then(function (j) {
-      if (j && j.ok && j.data) { var c = merge(DEFAULTS, j.data); if (document.body.getAttribute('data-page') === 'contact') { var f = $('cform'); var clone = f && f.cloneNode(true); if (f) f.parentNode.replaceChild(clone, f); } render(c); }
+    // แคชเนื้อหา 5 นาทีในเบราว์เซอร์ — ลดจำนวนครั้งที่เรียก Edge Function (โควต้าฟรีนับตามจำนวนครั้ง)
+    var CK = 'bk_site_v1', TTL = 5 * 60 * 1000;
+    function apply(data) {
+      var c = merge(DEFAULTS, data);
+      if (document.body.getAttribute('data-page') === 'contact') { var f = $('cform'); var clone = f && f.cloneNode(true); if (f) f.parentNode.replaceChild(clone, f); }
+      render(c);
+    }
+    var cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(CK) || 'null'); } catch (e) { cached = null; }
+    if (cached && cached.t && Date.now() - cached.t < TTL && cached.d) apply(cached.d);
+    else fetch(CFG.API_URL + (CFG.API_URL.indexOf('?') < 0 ? '?' : '&') + 'action=getSiteContent').then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok && j.data) { try { sessionStorage.setItem(CK, JSON.stringify({ t: Date.now(), d: j.data })); } catch (e) { /* เต็ม/ปิดไว้ ไม่เป็นไร */ } apply(j.data); }
     }).catch(function () { /* ใช้เนื้อหาตั้งต้น */ });
   }
 })();

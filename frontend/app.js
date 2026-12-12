@@ -842,6 +842,7 @@
         ['ข้อความ LINE / LIFF', 'LIFF และการล็อกอินใช้ฟรี', 'LINE', 'https://developers.line.biz/console/']
       ].map(function (x) { return '<tr><td><b>' + esc(x[0]) + '</b><div class="muted sm">' + esc(x[2]) + '</div></td><td>' + esc(x[1]) + '</td><td class="right"><a href="' + esc(x[3]) + '" target="_blank" rel="noopener">เปิดดู ↗</a></td></tr>'; }).join('');
       main().innerHTML =
+        '<div class="note-box" style="margin:0 0 14px;background:#eef8f0"><b>ป้องกันค่าใช้จ่าย:</b> ตอนนี้ Supabase เป็นแพ็ก <b>Free</b> และไม่ได้ผูกบัตร — เกินโควต้าระบบจะ <b>ถูกจำกัด/หยุดชั่วคราว ไม่ถูกเรียกเก็บเงิน</b> ค่าใช้จ่ายจะเกิดก็ต่อเมื่อ <b>กดอัปเกรดเป็น Pro</b> หรือผูกบัตรเอง ดังนั้นถ้าไม่ได้ตั้งใจ <u>อย่าอัปเกรดและอย่าเพิ่มบัตร</u> ถ้าจำเป็นต้องอัปเกรดให้เปิด <b>Spend Cap</b> ไว้เสมอ (ค่าเริ่มต้นของ Pro) เพื่อไม่ให้เกินวงเงินแพ็ก · ระบบกันไว้ให้อีกชั้น: ไฟล์แนบหยุดรับเมื่อ Storage เต็ม 90% และฟอร์มติดต่อจำกัด 10 ข้อความ/10 นาที</div>' +
         '<div class="hint" style="margin-bottom:12px">ตัวเลขด้านล่างวัดจากระบบจริงของโปรเจกต์นี้ เพดานอ้างอิงแผน Free ของ Supabase หากอัปเกรดแผนเพดานจะเปลี่ยนไป</div>' +
         quotaBar('ฐานข้อมูล (Database)', num(d.db_bytes), QUOTA.dbMB * 1048576, 'รวมตารางระบบของ Supabase ด้วย จึงไม่เริ่มที่ 0') +
         quotaBar('ไฟล์แนบ (Storage)', num(d.storage_bytes), QUOTA.storageMB * 1048576, (d.storage_files || 0) + ' ไฟล์') +
