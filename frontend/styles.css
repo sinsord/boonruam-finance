@@ -336,3 +336,28 @@ table.dt .amt { font-family: 'Prompt', sans-serif; font-weight: 600; }
 .chk { display: flex; align-items: center; gap: 8px; color: var(--text) !important; font-size: 14px !important; }
 .chk input { width: auto !important; min-height: 0 !important; }
 .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+/* ---------- เพิ่มผู้ใช้ / Role Matrix ---------- */
+.line-btn { background: #06C755 !important; border-color: #06C755 !important; color: #fff !important; }
+.stat-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.opt-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.opt { border: 1.5px solid #d8e0ea; border-radius: 11px; padding: 12px; cursor: pointer; display: flex; gap: 8px; align-items: flex-start; }
+.opt.sel { border-color: #2E6BB8; background: #f4f8fe; }
+.opt .opt-t { font-weight: 600; font-size: 13.5px; }
+@media (max-width: 560px) { .opt-row { grid-template-columns: 1fr; } }
+.rm-tabs { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rm-tab { padding: 8px 18px; border-radius: 999px; font-size: 14px; border: 1px solid #d8e0ea; background: #fff; color: #64748B; cursor: pointer; font-family: inherit; }
+.rm-tab.on { background: #1E3A5F; color: #fff; border-color: #1E3A5F; }
+table.rm th, table.rm td { text-align: center; }
+table.rm th:first-child, table.rm td:first-child { text-align: left; font-weight: 600; }
+.chk { width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #cdd8e6; background: #fff; cursor: pointer; font-size: 14px; user-select: none; }
+.chk.on { background: #16A34A; border-color: #16A34A; color: #fff; font-weight: 700; }
+.chk.lock { cursor: default; opacity: .75; }
+.chk.sm { width: 20px; height: 20px; font-size: 12px; cursor: default; vertical-align: middle; }
+.na { color: #c6cfdb; }
+.rm-legend { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: #475569; align-items: center; margin: 4px 2px; }
+
+/* ไอคอนคำอธิบาย (tooltip) */
+.tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #e8eef7; color: #2E6BB8; font-size: 13px; cursor: help; vertical-align: middle; font-style: normal; }
+.tip::after { content: attr(data-tip); display: none; position: absolute; left: 0; top: 26px; z-index: 50; width: min(380px, 78vw); padding: 10px 12px; border-radius: 10px; background: #1E3A5F; color: #fff; font-size: 13px; font-weight: 400; line-height: 1.55; text-align: left; box-shadow: 0 8px 24px rgba(15, 30, 55, .25); white-space: normal; }
+.tip:hover::after, .tip:focus::after { display: block; }

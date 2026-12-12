@@ -3,7 +3,7 @@
   'use strict';
   var CFG = window.SITE_CONFIG || {};
   var DEFAULTS = {
-    banners: [{ id: 'b1', active: true, badge: 'งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ', title: 'ผลิตและติดตั้งปล่องดูดควัน\nและระบบกรองอากาศ\nสำหรับเครื่องสเตนเตอร์', subtitle: 'รับงานออกแบบ ผลิต และติดตั้งครบวงจรโดยทีมช่างผู้ชำนาญ งานได้มาตรฐาน ตรงเวลา ดูแลหลังการขาย', cta_label: 'ติดต่อเรา', cta_url: 'contact.html', image_url: '' }],
+    banners: [{ id: 'b1', active: true, badge: 'งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ', title: 'ผลิตและติดตั้งปล่องดูดควัน\nและระบบกรองอากาศ\nสำหรับเครื่องสเตนเตอร์', subtitle: 'รับงานออกแบบ ผลิต และติดตั้งครบวงจรโดยทีมช่างผู้ชำนาญ งานได้มาตรฐาน ตรงเวลา ดูแลหลังการขาย', image_url: '' }],
     stats: [{ n: '15+', l: 'ปีประสบการณ์' }, { n: '120+', l: 'โครงการที่ส่งมอบ' }, { n: '100%', l: 'งานรับประกัน' }],
     services: [
       { id: 's1', active: true, title: 'ปล่องดูดควัน (Fume Duct)', desc: 'ออกแบบและผลิตปล่องดูดควันสเตนเลสเกรดอุตสาหกรรม ทนความร้อนสูง เหมาะกับโรงงานสิ่งทอและอุตสาหกรรม', chips: 'สเตนเลส 304/316, ทนความร้อนสูง, ออกแบบตามหน้างาน', image_url: '' },
@@ -38,7 +38,12 @@
     });
     return out;
   }
-  function img(url, label) { var u = safeUrl(url); return u ? '<img src="' + esc(u) + '" alt="' + esc(label) + '" loading="lazy">' : '<span>' + esc(label) + '</span>'; }
+  // ลิงก์แชร์ของ Google Drive (…/file/d/ID/view, open?id=ID, uc?id=ID) แปลงเป็นลิงก์รูปที่ฝังในหน้าเว็บได้ — ไฟล์ต้องแชร์เป็น "ทุกคนที่มีลิงก์"
+  function driveImg(u) {
+    var m = u.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?(?:[^#]*&)?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})/i);
+    return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600' : u;
+  }
+  function img(url, label) { var u = driveImg(safeUrl(url)); return u ? '<img src="' + esc(u) + '" alt="' + esc(label) + '" loading="lazy">' : '<span>' + esc(label) + '</span>'; }
   function chips(s) { return String(s || '').split(',').map(function (c) { return c.trim(); }).filter(Boolean).map(function (c) { return '<span class="chip">' + esc(c) + '</span>'; }).join(''); }
 
   var LOGO = '<svg viewBox="0 0 100 100" width="42" height="42" aria-hidden="true"><g fill="#1E3A5F">' + [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) { return '<rect x="46" y="11" width="8" height="12" rx="1.3" transform="rotate(' + a + ' 50 50)"/>'; }).join('') + '</g><circle cx="50" cy="50" r="27" fill="#1E3A5F"/><text x="50" y="51" fill="#fff" font-family="Prompt,sans-serif" font-size="30" font-weight="700" text-anchor="middle" dominant-baseline="central">R</text></svg>';
@@ -58,9 +63,8 @@
 
   function home(c) {
     var b = active(c.banners)[0] || DEFAULTS.banners[0];
-    var lineHref = pageUrl(b.cta_url);
     set('hero', '<div class="wrap"><div><span class="badge">' + esc(b.badge) + '</span><h1>' + esc(b.title) + '</h1><p class="lead">' + esc(b.subtitle) + '</p>' +
-      '<div class="row"><a class="btn' + (/line/i.test(b.cta_label || '') ? ' line' : '') + '" href="' + esc(lineHref) + '">' + esc(b.cta_label || 'ติดต่อเรา') + '</a><a class="btn ghost" href="services.html">ดูบริการทั้งหมด →</a></div>' +
+      '<div class="row"><a class="btn" href="services.html">ดูบริการทั้งหมด →</a></div>' +
       '<div class="stats">' + c.stats.map(function (s) { return '<div><b>' + esc(s.n) + '</b><span>' + esc(s.l) + '</span></div>'; }).join('') + '</div></div>' +
       '<div class="ph">' + img(b.image_url, 'ภาพงานติดตั้งจริง') + '</div></div>');
     set('svc', active(c.services).slice(0, 3).map(function (s) { return '<div class="card svc"><div class="ic" aria-hidden="true">' + esc(String(s.title).charAt(0)) + '</div><h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));

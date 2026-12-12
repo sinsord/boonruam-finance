@@ -1,0 +1,10 @@
+# ทุกหน้า: ความปลอดภัยพื้นฐาน
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# กันเสิร์ชเอนจินเก็บหน้า dev (ผูกตามชื่อโฮสต์ จึงไม่กระทบ prod แม้ merge โค้ดเข้ามา)
+https://boonruam-app-dev.pages.dev/*
+  X-Robots-Tag: noindex, nofollow
+https://*.boonruam-app-dev.pages.dev/*
+  X-Robots-Tag: noindex, nofollow

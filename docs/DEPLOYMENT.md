@@ -32,7 +32,8 @@ API ยังใช้รูปแบบเดิม `POST { idToken, action, pa
 
 ## 3. สิ่งที่ตั้งค่าใน Supabase (ทำซ้ำได้ด้วยไฟล์ใน `supabase/`)
 
-1. รัน `migrations/0001_init.sql` แล้ว `0002_grants.sql` ใน SQL Editor (ตาราง, RLS, bucket `project-docs`, หมวดตั้งต้น, สิทธิ์ `service_role`)
+1. รัน `migrations/0001_init.sql`, `0002_grants.sql` แล้ว `0003_usage_stats.sql` ใน SQL Editor (ตาราง, RLS, bucket `project-docs`, หมวดตั้งต้น, สิทธิ์ `service_role`, ฟังก์ชันวัดโควต้าสำหรับเมนู "โควต้าระบบ")
+   - สถานะ: `0003` + action `getUsage` ใน Edge Function ติดตั้งแล้วที่ **dev**; **prod ยังไม่ได้ติดตั้ง** (ต้องรัน SQL และ deploy function ใหม่ก่อน cutover)
 2. สร้าง Edge Function ชื่อ `api` จาก `functions/api/index.ts`
 3. ปิด **Verify JWT with legacy secret** ของฟังก์ชัน (ฟังก์ชันตรวจ LINE ID token เอง และต้องเรียกจากเว็บสาธารณะได้)
 4. ตั้ง secret `LINE_CHANNEL_ID`
@@ -61,3 +62,10 @@ API ยังใช้รูปแบบเดิม `POST { idToken, action, pa
 - [ ] เนื้อหาจริงของเว็บไซต์: เบอร์โทร, LINE, อีเมล, เวลาทำการ, ตัวเลขผลงาน, ผลงานจริง, รูปภาพ, ตรวจที่อยู่ "35 29" (อาจเป็น 35/29)
 - [ ] หน้าเชิญผู้ใช้ผ่านลิงก์ และหน้าเพิ่มรายการแบบเต็มหน้า (ตามดีไซน์) ยังไม่ได้ทำ
 - [ ] แพ็กฟรี Supabase จะ pause โปรเจกต์หลังไม่ใช้งาน 7 วัน (โดยเฉพาะ prod ที่ยังไม่มีคนใช้)
+
+## อัปเดตล่าสุด (dev เท่านั้น — prod ยังไม่ติดตั้ง)
+- ติดตั้งบน dev แล้ว: migration `0004_perms_invites_receipts.sql` + Edge Function เวอร์ชันใหม่ (อัปโหลดใบเสร็จ, สถานะโครงการอัตโนมัติ/กำหนดเอง, เพิ่มผู้ใช้ด้วยลิงก์เชิญ, Role Matrix แก้ไขได้)
+- **ก่อนย้าย prod ต้องรัน `0003` และ `0004` แล้ว deploy function ใหม่บน prod** (ref `ixyuirsuhxvceqfewntg`)
+- dev กันเสิร์ชเอนจินด้วย `_headers` (X-Robots-Tag: noindex) ผูกตามชื่อโฮสต์ dev จึงไม่กระทบ prod
+
+**อัปเดต:** ติดตั้ง `0003` + `0004` และ Edge Function เวอร์ชันล่าสุดบน Supabase **prod** แล้ว (ระบบจริงบน main/GitHub Pages + Apps Script ยังไม่ถูกตัดมาใช้ prod)
