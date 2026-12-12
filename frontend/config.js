@@ -1,5 +1,5 @@
 // ค่าตั้งต้นของระบบ — ผู้จัดทำ: Wasin Saibuakham
 window.APP_CONFIG = {
-  LIFF_ID: "2013026541-vnbFu5zx",
-  API_URL: "https://semgbxlryrhozbrqnsvs.supabase.co/functions/v1/api"
+  LIFF_ID: "2013026541-V9mD6IOR",
+  API_URL: "https://ixyuirsuhxvceqfewntg.supabase.co/functions/v1/api"
 };
