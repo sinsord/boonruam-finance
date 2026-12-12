@@ -366,12 +366,12 @@
       if (withActions && (can('tx', 'edit') || can('tx', 'delete'))) {
         act = '<td class="nowrap">' + (can('tx', 'edit') ? '<button class="btn small" data-edit-tx="' + esc(t.id) + '">แก้ไข</button> ' : '') + (can('tx', 'delete') ? '<button class="btn small danger" data-del-tx="' + esc(t.id) + '">ลบ</button>' : '') + '</td>';
       } else if (withActions) act = '<td></td>';
-      return '<tr><td class="nowrap muted">' + fmtDate(t.date) + '</td><td>' + esc(t.description || '-') + link + '</td>' +
-        '<td>' + esc(t.category) + '</td><td>' + esc(projName(t.project_id)) + '</td>' +
-        '<td><span class="badge ' + (t.type === 'income' ? 'green' : 'red') + '">' + typeTh(t.type) + '</span></td>' +
-        '<td class="right nowrap amt ' + cls + '">' + (t.type === 'income' ? '+' : '−') + '฿' + money0(t.amount) + '</td>' + act + '</tr>';
+      return '<tr><td class="nowrap muted" data-l="วันที่">' + fmtDate(t.date) + '</td><td class="tx-desc" data-l="รายการ">' + esc(t.description || '-') + link + '</td>' +
+        '<td data-l="หมวดหมู่">' + esc(t.category) + '</td><td data-l="งาน/โครงการ">' + esc(projName(t.project_id)) + '</td>' +
+        '<td data-l="ประเภท"><span class="badge ' + (t.type === 'income' ? 'green' : 'red') + '">' + typeTh(t.type) + '</span></td>' +
+        '<td class="right nowrap amt ' + cls + '" data-l="จำนวนเงิน">' + (t.type === 'income' ? '+' : '−') + '฿' + money0(t.amount) + '</td>' + act + '</tr>';
     }).join('');
-    return '<div class="table-wrap"><table class="dt"><thead><tr><th>วันที่</th><th>รายการ</th><th>หมวดหมู่</th><th>งาน/โครงการ</th><th>ประเภท</th><th class="right">จำนวนเงิน</th>' + (withActions ? '<th></th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    return '<div class="table-wrap"><table class="dt cardify"><thead><tr><th>วันที่</th><th>รายการ</th><th>หมวดหมู่</th><th>งาน/โครงการ</th><th>ประเภท</th><th class="right">จำนวนเงิน</th>' + (withActions ? '<th></th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
   var txCache = [], TX_PAGE = 20;
   function viewTx() {
@@ -441,11 +441,12 @@
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!onSave) return;
-      var btn = form.querySelector('button[type=submit]');
-      btn.disabled = true;
+      var btn = form.querySelector('button[type=submit]'), lbl = btn.textContent;
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+      function back() { btn.disabled = false; btn.textContent = lbl; }
       Promise.resolve(onSave(form)).then(function (ok) {
-        if (ok !== false) close(); else btn.disabled = false;
-      }).catch(function (err) { btn.disabled = false; handleErr(err); });
+        if (ok !== false) close(); else back();
+      }).catch(function (err) { back(); handleErr(err); });
     });
     return { close: close, el: bg };
   }
@@ -470,7 +471,7 @@
       '<div class="field"><label>หมวด</label><select name="category" id="f-cat" required></select></div>' +
       '<div class="field"><label>งาน/โครงการ</label><select name="project_id">' + projOpts + '</select></div>' +
       '<div class="field"><label>จำนวนเงิน (บาท)</label><input type="number" name="amount" step="0.01" min="0.01" inputmode="decimal" required value="' + esc(t.amount) + '"></div>' +
-      '<div class="field"><label>ใบเสร็จ (ถ้ามี) — PDF/รูป ไม่เกิน 3 MB</label><input type="file" name="receipt" data-prev accept=".pdf,.jpg,.jpeg,.png,.webp,image/*"><div class="prev">' + (edit && t.has_receipt ? (isImgUrl(t.receipt_url) ? prevBox(t.receipt_url, 'ใบเสร็จเดิม') : (safeUrl(t.receipt_url) ? '<a class="chip-file" href="' + esc(t.receipt_url) + '" target="_blank" rel="noopener">📄 เปิดใบเสร็จเดิม</a>' : '')) : '') + '</div>' +
+      '<div class="field full"><label>ใบเสร็จ (ถ้ามี) — PDF/รูป ไม่เกิน 3 MB</label><input type="file" name="receipt" data-prev accept=".pdf,.jpg,.jpeg,.png,.webp,image/*"><div class="prev">' + (edit && t.has_receipt ? (isImgUrl(t.receipt_url) ? prevBox(t.receipt_url, 'ใบเสร็จเดิม') : (safeUrl(t.receipt_url) ? '<a class="chip-file" href="' + esc(t.receipt_url) + '" target="_blank" rel="noopener">📄 เปิดใบเสร็จเดิม</a>' : '')) : '') + '</div>' +
       (edit && t.has_receipt ? '<div class="hint">มีใบเสร็จแนบอยู่แล้ว · เลือกไฟล์ใหม่เพื่อแทนที่ <label style="white-space:nowrap"><input type="checkbox" name="remove_receipt"> ลบใบเสร็จ</label></div>' : '') + '</div>' +
       '<div class="field full"><label>รายละเอียด</label><textarea name="description" rows="2">' + esc(t.description) + '</textarea></div></div>',
       function (form) {
@@ -707,7 +708,7 @@
   });
   function cmsPrev(v) {
     v = String(v || '').trim();
-    if (!v) return '<div class="xs muted">ยังไม่ได้ใส่ลิงก์ — เว็บไซต์จะแสดงกรอบว่างแทนรูป</div>';
+    if (!v) return '';
     if (!/^https?:\/\//i.test(v)) return '<div class="xs" style="color:#DC2626">ลิงก์ต้องขึ้นต้นด้วย https://</div>';
     return '<img class="prev-img" src="' + esc(driveImg(v)) + '" alt="ตัวอย่างรูป" data-zoom="' + esc(driveImg(v)) + '" onerror="this.outerHTML=\'<div class=&quot;xs&quot; style=&quot;color:#DC2626&quot;>โหลดรูปไม่ได้ — ถ้าเป็น Google Drive ให้ตรวจว่าแชร์เป็น “ทุกคนที่มีลิงก์” แล้ว</div>\'">';
   }
@@ -1024,19 +1025,19 @@
     function cell(menu, act) {
       if (RM.menus[menu].indexOf(act) < 0) return '<td><span class="na">–</span></td>';
       var on = locked || (cur[menu] && cur[menu][act]);
-      return '<td><span class="chk' + (on ? ' on' : '') + (locked ? ' lock' : '') + '"' + (locked ? '' : ' role="checkbox" tabindex="0" aria-checked="' + (on ? 'true' : 'false') + '" data-rm-chk="' + menu + '|' + act + '"') + '>' + (on ? '✓' : '') + '</span></td>';
+      return '<td><span class="mx' + (on ? ' on' : '') + (locked ? ' lock' : '') + '"' + (locked ? '' : ' role="checkbox" tabindex="0" aria-checked="' + (on ? 'true' : 'false') + '" data-rm-chk="' + menu + '|' + act + '"') + '>' + (on ? '✓' : '') + '</span></td>';
     }
     var rows = Object.keys(MENU_TH).map(function (m) {
       return '<tr><td>' + MENU_TH[m] + '</td>' + ACT_ORDER.map(function (a) { return cell(m, a); }).join('') + '</tr>';
     }).join('');
     ['จัดการผู้ใช้', 'โควต้าระบบ'].forEach(function (n) {
-      rows += '<tr><td>' + n + ' <span class="muted xs">(เจ้าของเท่านั้น)</span></td>' + ACT_ORDER.map(function (a) { return a === 'view' ? '<td><span class="chk lock' + (locked ? ' on' : '') + '">' + (locked ? '✓' : '') + '</span></td>' : '<td><span class="na">–</span></td>'; }).join('') + '</tr>';
+      rows += '<tr><td>' + n + ' <span class="muted xs">(เจ้าของเท่านั้น)</span></td>' + ACT_ORDER.map(function (a) { return a === 'view' ? '<td><span class="mx lock' + (locked ? ' on' : '') + '">' + (locked ? '✓' : '') + '</span></td>' : '<td><span class="na">–</span></td>'; }).join('') + '</tr>';
     });
     var dirty = Object.keys(RM.dirty).length;
     setHead('เลือกบทบาท แล้วกำหนดสิทธิ์ของแต่ละเมนู');
     main().innerHTML = '<div class="page-head"><div class="rm-tabs"><b>บทบาท (Role):</b>' + tabs + '</div><div class="actions"><button class="btn primary" data-rm-save' + (dirty ? '' : ' disabled') + '>บันทึกการเปลี่ยนแปลง' + (dirty ? ' (' + dirty + ')' : '') + '</button></div></div>' +
       '<div class="card" style="padding:8px 10px 14px"><div class="table-wrap"><table class="dt matrix rm"><thead><tr><th>เมนู</th>' + ACT_ORDER.map(function (a) { return '<th class="center">' + ACT_TH[a] + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
-      '<div class="rm-legend"><span><span class="chk on sm">✓</span> อนุญาต</span><span><span class="chk sm"></span> ไม่อนุญาต</span><span><span class="na">–</span> ไม่มีการกระทำนี้ในเมนูนั้น</span></div>' +
+      '<div class="rm-legend"><span><span class="mx on sm">✓</span> อนุญาต</span><span><span class="mx sm"></span> ไม่อนุญาต</span><span><span class="na">–</span> ไม่มีการกระทำนี้ในเมนูนั้น</span></div>' +
       '<div class="note-box">ตารางนี้แสดงสิทธิ์ของบทบาท <b>“' + ROLE_TH[RM.role] + '”</b> — กดสลับบทบาทด้านบนเพื่อตั้งค่าของบทบาทอื่น · คลิกช่องเพื่อเปิด/ปิดสิทธิ์ แล้วกด “บันทึกการเปลี่ยนแปลง” · บทบาท “เจ้าของระบบ” เปิดทุกช่องและแก้ไม่ได้<br>กฎตายตัวที่ตารางนี้เปลี่ยนไม่ได้: พนักงานบันทึกได้เฉพาะรายจ่ายและไม่เห็นหมวดเงินเดือน · เฉพาะฝ่ายบัญชีกับเจ้าของที่เห็นหมวดเงินเดือน · การส่งออก (Export) ซ่อน/แสดงปุ่มในหน้าเท่านั้น</div>';
     main().onclick = function (e) {
       var t = e.target.closest('[data-rm-role],[data-rm-chk],[data-rm-save]');
@@ -1306,7 +1307,7 @@
     var k = f[0], t = f[2], id = 'cf-' + k;
     if (t === 'checkbox') return '<div class="field full"><label class="chk"><input type="checkbox" name="' + k + '"' + (v !== false && v !== 'false' ? ' checked' : '') + '> ' + esc(f[1]) + '</label></div>';
     if (t === 'textarea') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><textarea id="' + id + '" name="' + k + '" rows="3">' + esc(v) + '</textarea></div>';
-    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span></label><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '"><div class="prev">' + cmsPrev(v) + '</div><div class="hint">วางลิงก์รูปได้ทั้งจาก Google Drive หรือเว็บอื่น (ต้องเป็นลิงก์ที่เปิดดูได้ทุกคน) — เอาเมาส์ชี้ ⓘ เพื่อดูวิธี</div></div>';
+    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span></label><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '"><div class="prev">' + cmsPrev(v) + '</div><div class="hint">วางลิงก์จาก Google Drive หรือเว็บอื่นได้ (ต้องเปิดให้ทุกคนดูได้) · ชี้ ⓘ เพื่อดูวิธี</div></div>';
     var tip = f[3] ? ' <span class="tip" tabindex="0" role="img" aria-label="คำอธิบาย" data-tip="' + esc(f[3]) + '">ⓘ</span>' : '';
     return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + tip + '</label><input id="' + id + '" name="' + k + '" type="text" value="' + esc(v) + '"' + (f[4] ? ' placeholder="' + esc(f[4]) + '"' : '') + '></div>';
   }
