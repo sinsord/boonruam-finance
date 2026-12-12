@@ -119,3 +119,9 @@ form.f h2 { font-size: 22px; }
   .hero .ph { aspect-ratio: 16 / 10; }
   .stats { margin-top: 24px; }
 }
+
+/* หลายรูปต่อแบนเนอร์: ซ้อนกันแล้วเฟดสลับ */
+.hero .ph { position: relative; overflow: hidden; }
+.hero .ph .im { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; }
+.hero .ph .im.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .hero .ph .im { transition: none; } }
