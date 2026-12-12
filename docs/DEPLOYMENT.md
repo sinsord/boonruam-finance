@@ -32,7 +32,8 @@ API ยังใช้รูปแบบเดิม `POST { idToken, action, pa
 
 ## 3. สิ่งที่ตั้งค่าใน Supabase (ทำซ้ำได้ด้วยไฟล์ใน `supabase/`)
 
-1. รัน `migrations/0001_init.sql` แล้ว `0002_grants.sql` ใน SQL Editor (ตาราง, RLS, bucket `project-docs`, หมวดตั้งต้น, สิทธิ์ `service_role`)
+1. รัน `migrations/0001_init.sql`, `0002_grants.sql` แล้ว `0003_usage_stats.sql` ใน SQL Editor (ตาราง, RLS, bucket `project-docs`, หมวดตั้งต้น, สิทธิ์ `service_role`, ฟังก์ชันวัดโควต้าสำหรับเมนู "โควต้าระบบ")
+   - สถานะ: `0003` + action `getUsage` ใน Edge Function ติดตั้งแล้วที่ **dev**; **prod ยังไม่ได้ติดตั้ง** (ต้องรัน SQL และ deploy function ใหม่ก่อน cutover)
 2. สร้าง Edge Function ชื่อ `api` จาก `functions/api/index.ts`
 3. ปิด **Verify JWT with legacy secret** ของฟังก์ชัน (ฟังก์ชันตรวจ LINE ID token เอง และต้องเรียกจากเว็บสาธารณะได้)
 4. ตั้ง secret `LINE_CHANNEL_ID`

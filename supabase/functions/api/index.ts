@@ -346,6 +346,17 @@ async function route(action: string, p: Record<string, unknown>, u: U): Promise<
       need(u, ['owner']);
       return must<U[]>(await db.from('users').select('*').order('created_at')).map((x) => ({ id: x.line_user_id, name: x.display_name, picture: x.picture_url, role: x.role, active: x.is_active }));
     }
+    case 'getUsage': {
+      need(u, ['owner']);
+      const s = must<{ db_bytes: number; storage_bytes: number; storage_files: number }>(await db.rpc('usage_stats'));
+      const rows: Record<string, number> = {};
+      for (const t of ['users', 'projects', 'transactions', 'audit_log', 'project_members', 'project_docs', 'contact_messages', 'import_batches']) {
+        const r = await db.from(t).select('*', { count: 'exact', head: true });
+        if (r.error) throw new Fail(r.error.message);
+        rows[t] = r.count || 0;
+      }
+      return { db_bytes: Number(s.db_bytes), storage_bytes: Number(s.storage_bytes), storage_files: Number(s.storage_files), rows };
+    }
     case 'addTransaction': return await addTransaction(p, u);
     case 'updateTransaction': return await updateTransaction(p, u);
     case 'deleteTransaction': return await deleteTransaction(p, u);

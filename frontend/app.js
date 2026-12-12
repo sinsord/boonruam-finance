@@ -156,6 +156,7 @@
     users: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 7.5a3 3 0 0 1 0 5.8M18.5 20a5 5 0 0 0-3-4.6"/>',
     roles: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     cms: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    usage: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     logout: '<path d="M15 17l5-5-5-5M20 12H9M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/>'
   };
   function icon(name, size) {
@@ -163,7 +164,8 @@
   }
   var VIEW_TITLE = {
     dashboard: ['ภาพรวมการเงิน', ''], tx: ['รายการรับ-จ่าย', ''], projects: ['จัดการโครงการ', 'ภาพรวมมูลค่า ต้นทุน กำไร และทีมงานของทุกโครงการ'],
-    project: ['รายละเอียดโครงการ', ''], audit: ['ประวัติการใช้งาน', 'บันทึกว่าใครทำอะไรกับข้อมูลเมื่อไหร่'], users: ['จัดการผู้ใช้', 'เฉพาะเจ้าของระบบ'], roles: ['สิทธิ์การเข้าถึง', 'Role Matrix — สิทธิ์ตามบทบาท'], cms: ['เว็บไซต์ (CMS)', 'แก้ไขเนื้อหาเว็บไซต์สาธารณะของบริษัท']
+    project: ['รายละเอียดโครงการ', ''], audit: ['ประวัติการใช้งาน', 'บันทึกว่าใครทำอะไรกับข้อมูลเมื่อไหร่'], users: ['จัดการผู้ใช้', 'เฉพาะเจ้าของระบบ'], roles: ['สิทธิ์การเข้าถึง', 'Role Matrix — สิทธิ์ตามบทบาท'], cms: ['เว็บไซต์ (CMS)', 'แก้ไขเนื้อหาเว็บไซต์สาธารณะของบริษัท'],
+    usage: ['โควต้าระบบ', 'ตรวจการใช้ทรัพยากรที่มีเพดานฟรี ก่อนเกินแล้วโดนเก็บเงิน']
   };
   function setHead(sub) {
     var t = VIEW_TITLE[S.view] || ['', ''];
@@ -236,6 +238,7 @@
       m.push({ id: 'audit', label: 'ประวัติการใช้งาน', short: 'ประวัติ' });
     }
     if (r === 'owner') {
+      m.push({ id: 'usage', label: 'โควต้าระบบ', short: 'โควต้า' });
       m.push({ id: 'users', label: 'จัดการผู้ใช้', short: 'ผู้ใช้' });
       m.push({ id: 'roles', label: 'สิทธิ์การเข้าถึง', short: 'สิทธิ์' });
     }
@@ -271,7 +274,7 @@
     main.innerHTML = '<div class="empty"><div class="spinner" style="margin:0 auto"></div></div>';
     window.scrollTo(0, 0);
     setHead();
-    var fn = { dashboard: viewDashboard, tx: viewTx, projects: viewProjects, project: viewProject, audit: viewAudit, users: viewUsers, roles: viewRoles, cms: viewCms }[view];
+    var fn = { dashboard: viewDashboard, tx: viewTx, projects: viewProjects, project: viewProject, audit: viewAudit, usage: viewUsage, users: viewUsers, roles: viewRoles, cms: viewCms }[view];
     Promise.resolve().then(fn).catch(function (e) {
       main.innerHTML = '<div class="empty">โหลดข้อมูลไม่สำเร็จ</div>';
       handleErr(e);
@@ -750,6 +753,43 @@
     var t = new Date(), y = new Date(Date.now() - 864e5);
     var pre = d.toDateString() === t.toDateString() ? 'วันนี้ · ' : (d.toDateString() === y.toDateString() ? 'เมื่อวาน · ' : '');
     return pre + thaiDateLong(d);
+  }
+  // ---------- โควต้าระบบ (เจ้าของเท่านั้น) ----------
+  // เพดานของแผน Free ณ ปัจจุบัน — ตรวจเลขล่าสุดกับผู้ให้บริการอีกครั้งเมื่อจะพึ่งพา
+  var QUOTA = { dbMB: 500, storageMB: 1024 };
+  function fmtBytes(b) {
+    if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' GB';
+    if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+    return Math.round(b / 1024) + ' KB';
+  }
+  function quotaBar(label, used, limit, note) {
+    var pc = limit > 0 ? Math.min(100, used / limit * 100) : 0;
+    var col = pc >= 90 ? 'var(--expense)' : pc >= 70 ? '#E0A100' : 'var(--income)';
+    var tag = pc >= 90 ? ' · ใกล้เต็ม!' : pc >= 70 ? ' · เริ่มสูง' : '';
+    return '<div class="card" style="padding:18px 20px"><div class="between"><h3 style="margin:0">' + esc(label) + '</h3><span class="num" style="font-size:16px">' + fmtBytes(used) + ' / ' + fmtBytes(limit) + '</span></div>' +
+      '<div class="bar big"><i style="width:' + Math.max(pc, 0.5).toFixed(1) + '%;background:' + col + '"></i></div>' +
+      '<div class="muted sm" style="margin-top:8px">ใช้ไป ' + pc.toFixed(1) + '%' + tag + (note ? ' · ' + esc(note) : '') + '</div></div>';
+  }
+  function viewUsage() {
+    return api('getUsage').then(function (d) {
+      d = d || {};
+      var rows = d.rows || {}, names = { users: 'ผู้ใช้', projects: 'โครงการ', transactions: 'รายการรับ-จ่าย', audit_log: 'ประวัติการใช้งาน', project_members: 'ทีมงาน', project_docs: 'เอกสาร', contact_messages: 'ข้อความติดต่อ', import_batches: 'ชุดนำเข้า' };
+      var rowHtml = Object.keys(names).map(function (k) { return '<tr><td>' + names[k] + '</td><td class="right num">' + (rows[k] || 0).toLocaleString('en-US') + '</td></tr>'; }).join('');
+      var ext = [
+        ['การส่งข้อมูลออก (Egress)', '5 GB / เดือน', 'Supabase', 'https://supabase.com/dashboard/project/_/settings/billing/usage'],
+        ['การเรียก Edge Function', '500,000 ครั้ง / เดือน', 'Supabase', 'https://supabase.com/dashboard/project/_/functions'],
+        ['ผู้ใช้ที่ใช้งานรายเดือน (MAU)', '50,000 คน', 'Supabase', 'https://supabase.com/dashboard/project/_/settings/billing/usage'],
+        ['โปรเจกต์พักตัวเมื่อไม่มีการใช้งาน', 'ไม่มีการใช้งาน 7 วัน → ระบบหยุดชั่วคราว (ข้อมูลยังอยู่ กด Restore ได้)', 'Supabase', 'https://supabase.com/dashboard'],
+        ['จำนวนครั้ง build', '500 ครั้ง / เดือน (ผูก GitHub แล้ว ทุกครั้งที่ push นับ 1 ครั้ง)', 'Cloudflare Pages', 'https://dash.cloudflare.com/?to=/:account/workers-and-pages'],
+        ['ข้อความ LINE / LIFF', 'LIFF และการล็อกอินใช้ฟรี', 'LINE', 'https://developers.line.biz/console/']
+      ].map(function (x) { return '<tr><td><b>' + esc(x[0]) + '</b><div class="muted sm">' + esc(x[2]) + '</div></td><td>' + esc(x[1]) + '</td><td class="right"><a href="' + esc(x[3]) + '" target="_blank" rel="noopener">เปิดดู ↗</a></td></tr>'; }).join('');
+      main().innerHTML =
+        '<div class="hint" style="margin-bottom:12px">ตัวเลขด้านล่างวัดจากระบบจริงของโปรเจกต์นี้ เพดานอ้างอิงแผน Free ของ Supabase หากอัปเกรดแผนเพดานจะเปลี่ยนไป</div>' +
+        quotaBar('ฐานข้อมูล (Database)', num(d.db_bytes), QUOTA.dbMB * 1048576, 'รวมตารางระบบของ Supabase ด้วย จึงไม่เริ่มที่ 0') +
+        quotaBar('ไฟล์แนบ (Storage)', num(d.storage_bytes), QUOTA.storageMB * 1048576, (d.storage_files || 0) + ' ไฟล์') +
+        '<div class="card" style="padding:4px 4px 8px"><div style="padding:16px 18px 6px"><h3 style="margin:0">จำนวนข้อมูลในแต่ละตาราง</h3></div><div class="table-wrap"><table><tbody>' + rowHtml + '</tbody></table></div></div>' +
+        '<div class="card" style="padding:4px 4px 8px"><div style="padding:16px 18px 6px"><h3 style="margin:0">โควต้าที่ระบบวัดเองไม่ได้ — ต้องดูที่แดชบอร์ดผู้ให้บริการ</h3></div><div class="table-wrap"><table style="min-width:520px"><tbody>' + ext + '</tbody></table></div></div>';
+    });
   }
   function viewAudit() {
     return api('listAudit').then(function (rows) {
