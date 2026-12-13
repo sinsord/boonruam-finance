@@ -3,34 +3,34 @@
   'use strict';
   var CFG = window.SITE_CONFIG || {};
   var DEFAULTS = {
-    banners: [{ id: 'b1', active: true, badge: 'งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ', title: 'ผลิตและติดตั้งปล่องดูดควัน\nและระบบกรองอากาศ\nสำหรับเครื่องสเตนเตอร์', subtitle: 'รับงานออกแบบ ผลิต และติดตั้งครบวงจรโดยทีมช่างผู้ชำนาญ งานได้มาตรฐาน ตรงเวลา ดูแลหลังการขาย', image_url: 'https://drive.google.com/file/d/1mb7B3TBMnM56SuWfdVe4qgF-5y4Ok_y8/view', image_url2: 'https://drive.google.com/file/d/1dkqUY07FoFWEBCktiFBEGfS8_vOYMHGZ/view', image_url3: 'https://drive.google.com/file/d/1tKuOS3bS4OmlPLEXlgNGeWfs-rKjW5Mn/view', image_url4: 'https://drive.google.com/file/d/1ci-g0y6-APyto1o6y9qFYaBb79V69uE8/view', image_url5: 'https://drive.google.com/file/d/1gMKHgS1H0AeO0KmWMhIyrsbjIvuDeCoJ/view' }],
-    stats: [{ n: '15+', l: 'ปีประสบการณ์' }, { n: '120+', l: 'โครงการที่ส่งมอบ' }, { n: '100%', l: 'งานรับประกัน' }],
+    banners: [{ id: 'b1', active: true, badge: 'งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ', title: 'ผลิตและติดตั้งปล่องดูดควัน\nและระบบกรองอากาศ\nสำหรับเครื่องสเตนเตอร์', subtitle: 'รับงานออกแบบ ผลิต และติดตั้ง', image_url: 'images/hall-stenter-line.webp', image_url2: 'images/hall-duct-run.webp', image_url3: 'images/duct-over-stenter-team.webp', image_url4: 'images/duct-over-stenter-line.webp', image_url5: 'images/stack-exterior.webp' }],
+    stats: [],
     services: [
-      { id: 's1', active: true, title: 'ปล่องดูดควัน (Fume Duct)', desc: 'ออกแบบและผลิตปล่องดูดควันสเตนเลสเกรดอุตสาหกรรม ทนความร้อนสูง เหมาะกับโรงงานสิ่งทอและอุตสาหกรรม', chips: 'สเตนเลส 304/316, ทนความร้อนสูง, ออกแบบตามหน้างาน', image_url: 'https://drive.google.com/file/d/1kfb6mQzYhB72JLccOBd3h6NrpGLWcHI5/view' },
-      { id: 's2', active: true, title: 'ระบบกรองอากาศ (Air Filtration)', desc: 'ติดตั้งระบบกรองอากาศและดักฝุ่นสำหรับเครื่องสเตนเตอร์ ลดมลภาวะและไอน้ำมัน ผ่านเกณฑ์สิ่งแวดล้อม', chips: 'ดักฝุ่น/ไอน้ำมัน, ผ่านเกณฑ์สิ่งแวดล้อม, เลือกสเปกได้', image_url: 'https://drive.google.com/file/d/1_cLpmh1b1jQJi_i_4H5zNdvP__z6Tieq/view' },
-      { id: 's3', active: true, title: 'ติดตั้งและซ่อมบำรุง', desc: 'บริการติดตั้งหน้างานโดยทีมช่างของเราเอง พร้อมแผนตรวจเช็กและบำรุงรักษาตามรอบ', chips: 'ทีมช่างชำนาญ, รับประกันงาน, ดูแลตามรอบ', image_url: 'https://drive.google.com/file/d/14lHXV36Km2p2ByL9Os8zSzelaJzRw-aY/view' }
+      { id: 's1', active: true, title: 'ปล่องดูดควัน (Fume Duct)', desc: 'ออกแบบและผลิตปล่องดูดควันสเตนเลสสำหรับโรงงานสิ่งทอและอุตสาหกรรม ตามขนาดและหน้างานของลูกค้า', chips: 'สเตนเลส, ออกแบบตามหน้างาน', image_url: 'images/large-pipes-team.webp' },
+      { id: 's2', active: true, title: 'ระบบกรองอากาศ (Air Filtration)', desc: 'ติดตั้งระบบกรองอากาศและดักฝุ่น/ไอน้ำมันสำหรับเครื่องสเตนเตอร์ โดยเลือกสเปกตามหน้างาน', chips: 'ดักฝุ่น/ไอน้ำมัน, เลือกสเปกตามหน้างาน', image_url: 'images/filter-unit-railing.webp' },
+      { id: 's3', active: true, title: 'ติดตั้งและซ่อมบำรุง', desc: 'บริการติดตั้งหน้างาน พร้อมสอบถามแผนตรวจเช็กและบำรุงรักษาตามรอบ', chips: 'ติดตั้งหน้างาน, ตรวจเช็กตามรอบ', image_url: 'images/access-door-inspection.webp' }
     ],
-    about: { image_url: 'https://drive.google.com/file/d/1iwRCm6NtcwMPjq3-9_X9GoFXA20oglsz/view', title: 'ทำไมต้องบุญรวมการช่าง', text: 'เราเป็นผู้รับเหมางานโลหะที่เชี่ยวชาญงานปล่องดูดควันและระบบกรองอากาศสำหรับเครื่องสเตนเตอร์โดยเฉพาะ', points: [{ t: 'งานได้มาตรฐาน', d: 'ใช้สเตนเลสเกรดอุตสาหกรรม เชื่อมประณีต' }, { t: 'ส่งงานตรงเวลา', d: 'วางแผนงานชัดเจน ติดตามทุกขั้นตอน' }, { t: 'ดูแลหลังติดตั้ง', d: 'รับประกันงาน พร้อมบริการซ่อมบำรุง' }] },
+    about: { image_url: 'images/platform-duct-team.webp', title: 'เกี่ยวกับบุญรวมการช่าง', text: 'รับงานโลหะสเตนเลส เน้นปล่องดูดควันและระบบกรองอากาศสำหรับเครื่องสเตนเตอร์', points: [] },
     posts: [
-      { id: 'p1', active: true, title: 'ปล่องดูดควัน รง.ทอผ้า ศรีสมบูรณ์', category: 'ปล่องดูดควัน', year: '2567', image_url: 'https://drive.google.com/file/d/1etv9eINhFammHP_SlYuFim-ccF_EzHUR/view', body: '' },
-      { id: 'p2', active: true, title: 'ระบบกรองอากาศ สเตนเตอร์ #3', category: 'ระบบกรองอากาศ', year: '2567', image_url: 'https://drive.google.com/file/d/10h0uNuDvwaisIXHfkKGYYJYZGSpDiaNL/view', body: '' },
-      { id: 'p3', active: true, title: 'งานติดตั้ง รง.ย้อมผ้า ไทยเจริญ', category: 'ติดตั้ง', year: '2566', image_url: 'https://drive.google.com/file/d/11d3-e0KwVAOMrFTdDuLzTvpEWWn3xUD4/view', body: '' }
+      { id: 'p1', active: true, title: 'ตัวอย่างงานปล่องดูดควัน', category: 'ปล่องดูดควัน', year: '', image_url: 'images/stack-tall-exterior.webp', body: '' },
+      { id: 'p2', active: true, title: 'ตัวอย่างระบบกรองอากาศ', category: 'ระบบกรองอากาศ', year: '', image_url: 'images/filter-unit-machine.webp', body: '' },
+      { id: 'p3', active: true, title: 'ตัวอย่างงานติดตั้งหน้างาน', category: 'ติดตั้ง', year: '', image_url: 'images/team-inspect-pipe.webp', body: '' }
     ],
     process: [{ t: 'สำรวจหน้างาน', d: 'เข้าวัดพื้นที่และประเมินความต้องการ' }, { t: 'ออกแบบ & เสนอราคา', d: 'ออกแบบและเสนอราคาพร้อมแบบงาน' }, { t: 'ผลิต & ติดตั้ง', d: 'ผลิตที่โรงงานและติดตั้งหน้างาน' }, { t: 'ส่งมอบ & ดูแล', d: 'ตรวจรับงานและบริการหลังการขาย' }],
     contact: { address: '35 29 พระรามที่ 2 ซอย 83 แขวงแสมดำ เขตบางขุนเทียน กรุงเทพมหานคร 10150', phone: '', line: '', email: '', hours: '', map_embed_url: '' },
     socials: [],
     faq: [
       { q: 'ปล่องดูดควันคืออะไร และใช้กับงานแบบไหน', a: 'ปล่องดูดควัน (Fume Duct) คือท่อรวบรวมและระบายควัน ไอน้ำมัน และความร้อนจากเครื่องจักร เช่น เครื่องสเตนเตอร์ในโรงงานสิ่งทอ ไปปล่อยหรือเข้าระบบบำบัด เพื่อให้พื้นที่ทำงานปลอดภัยและลดมลภาวะ' },
-      { q: 'ระบบกรองอากาศช่วยอะไรได้บ้าง', a: 'ช่วยดักไอน้ำมันและฝุ่นละอองก่อนปล่อยออกสู่ภายนอก ลดกลิ่นและมลภาวะ และช่วยให้โรงงานปฏิบัติตามเกณฑ์ด้านสิ่งแวดล้อม' },
+      { q: 'ระบบกรองอากาศช่วยอะไรได้บ้าง', a: 'ช่วยดักไอน้ำมันและฝุ่นละอองก่อนปล่อยออกสู่ภายนอก ช่วยลดกลิ่นและมลภาวะจากโรงงาน' },
       { q: 'ขอใบเสนอราคาต้องเตรียมข้อมูลอะไร', a: 'แจ้งประเภทและรุ่นเครื่องจักร ตำแหน่งโรงงาน ขนาดพื้นที่หรือระยะท่อโดยประมาณ และรูปถ่ายหน้างาน ทางทีมงานจะนัดสำรวจหน้างานเพื่อประเมินและเสนอราคาพร้อมแบบงาน' },
-      { q: 'มีบริการซ่อมบำรุงหลังติดตั้งหรือไม่', a: 'มีบริการติดตั้งหน้างานและวางแผนตรวจเช็กบำรุงรักษาตามรอบ สอบถามรายละเอียดเงื่อนไขได้ที่หน้าติดต่อเรา' },
+      { q: 'มีบริการซ่อมบำรุงหลังติดตั้งหรือไม่', a: 'สอบถามรายละเอียดบริการติดตั้งและการดูแลหลังติดตั้งได้ที่หน้าติดต่อเรา' },
       { q: 'ติดต่อสอบถามหรือขอสำรวจหน้างานได้อย่างไร', a: 'กรอกแบบฟอร์มที่หน้าติดต่อเรา ทีมงานจะติดต่อกลับโดยเร็ว' }
     ],
     seo: { title: 'บุญรวมการช่าง — ปล่องดูดควันและระบบกรองอากาศ', description: 'รับผลิตและติดตั้งปล่องดูดควัน ระบบกรองอากาศสำหรับเครื่องสเตนเตอร์ ครบวงจร', keywords: 'ปล่องดูดควัน, ระบบกรองอากาศ, สเตนเตอร์, งานสเตนเลส' }
   };
 
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function safeUrl(u) { u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
+  function safeUrl(u) { u = String(u || '').trim(); return /^(https?:\/\/|images\/[\w.\-]+\.(webp|jpe?g|png)$)/i.test(u) ? u : ''; }
   function pageUrl(u) { u = String(u || '').trim(); return /^(https?:\/\/|[\w.-]+\.html(#.*)?$|#)/i.test(u) ? u : 'contact.html'; }
   function active(list) { return (list || []).filter(function (x) { return x.active !== false && x.active !== 'false'; }); }
   function $(id) { return document.getElementById(id); }
@@ -112,7 +112,7 @@
   var heroTimer = null;
   function home(c) {
     var list = active(c.banners); if (!list.length) list = DEFAULTS.banners;
-    var stats = '<div class="stats">' + c.stats.map(function (s) { return '<div><b>' + esc(s.n) + '</b><span>' + esc(s.l) + '</span></div>'; }).join('') + '</div>';
+    var stats = !(c.stats || []).length ? '' : '<div class="stats">' + c.stats.map(function (s) { return '<div><b>' + esc(s.n) + '</b><span>' + esc(s.l) + '</span></div>'; }).join('') + '</div>';
     function imgsOf(b) { return [b.image_url, b.image_url2, b.image_url3, b.image_url4, b.image_url5].filter(function (u) { return safeUrl(u); }).slice(0, 5); }
     var steps = [];
     var slides = list.map(function (b, i) {
