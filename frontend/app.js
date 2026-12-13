@@ -251,9 +251,9 @@
     if (can('cms', 'view')) m.push({ id: 'cms', label: 'เว็บไซต์ (CMS)', short: 'เว็บไซต์' });
     if (can('audit', 'view')) m.push({ id: 'audit', label: 'ประวัติการใช้งาน', short: 'ประวัติ' });
     if (role() === 'owner') {
-      m.push({ id: 'usage', label: 'โควต้าระบบ', short: 'โควต้า' });
       m.push({ id: 'users', label: 'จัดการผู้ใช้', short: 'ผู้ใช้' });
       m.push({ id: 'roles', label: 'สิทธิ์การเข้าถึง', short: 'สิทธิ์' });
+      m.push({ id: 'usage', label: 'โควต้าระบบ', short: 'โควต้า' });
     }
     return m;
   }
@@ -265,7 +265,7 @@
   }
   function renderShell() {
     var nav = menuItems().map(function (m) {
-      return '<button class="nav-item" data-nav="' + m.id + '">' + icon(m.id) + '<span class="lg">' + esc(m.label) + '</span><span class="sm-l">' + esc(m.short || m.label) + '</span></button>' +
+      return '<button class="nav-item" data-nav="' + m.id + '">' + icon(m.id) + '<span class="lg">' + esc(m.label) + '</span><span class="sm-l">' + esc(m.short || m.label) + '</span>' + (m.id === 'cms' ? '<span class="nav-caret" data-cms-fold role="button" aria-label="ย่อ/ขยายเมนูย่อย"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>' : '') + '</button>' +
         (m.id === 'cms' ? '<div class="nav-sub" id="nav-sub-cms">' + CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '">' + esc(p.label) + '</button>'; }).join('') + '</div>' : '');
     }).join('');
     $app.innerHTML =
@@ -1328,8 +1328,8 @@
       { key: 'posts', anchor: 'works-anchor' }, { key: 'faq', anchor: 'faq-anchor' },
       { link: 'global', title: 'ปุ่มโซเชียลท้ายหน้า', desc: 'แก้ที่ "ทั้งเว็บไซต์ › โซเชียล/ลิงก์ติดต่อ"', anchor: 'socials' }] },
     { id: 'services', label: 'บริการ', file: 'services.html', sections: [{ key: 'services', anchor: 'svc-blocks' }, { key: 'process', anchor: 'steps' }] },
+    { id: 'contact', label: 'ติดต่อ', file: 'contact.html', sections: [{ key: 'messages' }, { key: 'contact', anchor: 'info' }] },
     { id: 'about', label: 'เกี่ยวกับเรา', file: 'about.html', sections: [{ key: 'about', anchor: 'about-intro' }, { key: 'timeline', anchor: 'about-timeline-wrap' }] },
-    { id: 'contact', label: 'ติดต่อ', file: 'contact.html', sections: [{ key: 'contact', anchor: 'info' }, { key: 'messages' }] },
     { id: 'global', label: 'ทั้งเว็บไซต์', file: 'index.html', sections: [{ key: 'socials', anchor: 'socials' }, { key: 'seo', seo: true }, { key: 'images' }] }
   ];
   var CMSD = { page: 'home', data: null, msgs: null, imgs: null };
@@ -1486,7 +1486,8 @@
   function cmsPageSeg() { return '<div class="seg cms-tabs cms-pages-m">' + CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '" class="' + (CMSD.page === p.id ? 'on' : '') + '">' + p.label + '</button>'; }).join('') + '</div>'; }
   function syncCmsNav() {
     var sub = document.getElementById('nav-sub-cms'); if (!sub) return;
-    sub.classList.toggle('open', S.view === 'cms');
+    sub.classList.toggle('open', S.view === 'cms' && !S.cmsFold);
+    var nb = document.querySelector('[data-nav=cms]'); if (nb) nb.classList.toggle('fold', !!S.cmsFold || S.view !== 'cms');
     Array.prototype.forEach.call(sub.querySelectorAll('[data-cms-page]'), function (b) { b.classList.toggle('on', b.getAttribute('data-cms-page') === CMSD.page); });
   }
   function viewCms() {
@@ -1663,6 +1664,8 @@
 
   // ---------- เหตุการณ์ (delegation) ----------
   document.addEventListener('click', function (e) {
+    var cf = e.target.closest('[data-cms-fold]');
+    if (cf) { e.stopPropagation(); if (S.view !== 'cms') { S.cmsFold = false; return go('cms'); } S.cmsFold = !S.cmsFold; return syncCmsNav(); }
     var t = e.target.closest('[data-nav],[data-nav-go],[data-tx-page],#btn-logout,[data-group],[data-edit-tx],[data-del-tx],[data-proj-detail],[data-edit-proj],#btn-add-tx,#btn-add-proj');
     if (!t) return;
     if (t.hasAttribute('data-tx-page')) { S.txPage = Math.max(1, Number(t.getAttribute('data-tx-page')) || 1); return loadTxList().catch(handleErr); }
