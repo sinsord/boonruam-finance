@@ -700,6 +700,16 @@
     var el = e.target;
     if (!el.matches || !el.matches('input[data-imgprev]')) return;
     var box = el.closest('.field').querySelector('.prev');
+    if (!box) return;
+    // หน่วงจนหยุดพิมพ์ เพื่อไม่ให้ยิงโหลดรูปทุกตัวอักษร
+    clearTimeout(el._pt);
+    el._pt = setTimeout(function () { box.innerHTML = cmsPrev(el.value); }, 600);
+  });
+  document.addEventListener('focusout', function (e) {
+    var el = e.target;
+    if (!el.matches || !el.matches('input[data-imgprev]')) return;
+    clearTimeout(el._pt);
+    var box = el.closest('.field').querySelector('.prev');
     if (box) box.innerHTML = cmsPrev(el.value);
   });
   document.addEventListener('click', function (e) {
@@ -710,6 +720,7 @@
     v = String(v || '').trim();
     if (!v) return '<div class="prev-empty">ภาพตัวอย่าง<br>จะแสดงที่นี่</div>';
     if (!/^https?:\/\//i.test(v)) return '<div class="xs" style="color:#DC2626">ลิงก์ต้องขึ้นต้นด้วย https://</div>';
+    if (!/^https?:\/\/[^\/\s]+\.[^\/\s]{2,}/i.test(v)) return '<div class="prev-empty">กำลังรอลิงก์ที่สมบูรณ์…</div>';
     return '<img class="prev-img" src="' + esc(driveImg(v)) + '" alt="ตัวอย่างรูป" data-zoom="' + esc(driveImg(v)) + '" onerror="this.outerHTML=\'<div class=&quot;xs&quot; style=&quot;color:#DC2626&quot;>โหลดรูปไม่ได้ — ถ้าเป็น Google Drive ให้ตรวจว่าแชร์เป็น “ทุกคนที่มีลิงก์” แล้ว</div>\'">';
   }
   // ---------- เตรียมไฟล์อัปโหลด: ตรวจชนิด/ขนาด และย่อรูปจากมือถือก่อนส่ง (ประหยัดโควต้า) ----------
@@ -1302,6 +1313,16 @@
     messages: { label: 'ข้อความจากลูกค้า' }
   };
   var CMSD = { tab: 'banners', data: null, msgs: null };
+  // แท็บรายการ = array, แท็บฟอร์ม (ติดต่อ/SEO) = object — กันชนิดข้อมูลไม่ตรงทำให้ .slice พัง
+  function cmsItems(k) { var v = CMSD.data && CMSD.data[k]; return Array.isArray(v) ? v.slice() : []; }
+  function cmsObj(k) { var v = CMSD.data && CMSD.data[k]; return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
+  function cmsValidate(key, o) {
+    if (key !== 'contact') return '';
+    if (o.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) return 'รูปแบบอีเมลไม่ถูกต้อง';
+    if (o.phone && !/^[0-9+\-\s()]{7,20}$/.test(o.phone)) return 'เบอร์โทรควรเป็นตัวเลข (อนุญาต + - ช่องว่าง) ความยาว 7–20 ตัว';
+    if (o.map_embed_url && !/^https:\/\//i.test(o.map_embed_url)) return 'ลิงก์แผนที่ต้องขึ้นต้นด้วย https://';
+    return '';
+  }
   var IMG_TIP = 'ใช้ Google Drive ได้: 1) อัปโหลดรูปขึ้น Drive 2) คลิกขวาที่ไฟล์ > แชร์ > การเข้าถึงทั่วไป เลือก "ทุกคนที่มีลิงก์" (สิทธิ์ ผู้ดู) 3) กด "คัดลอกลิงก์" แล้ววางที่นี่ได้เลย ระบบแปลงให้เอง. ถ้าไม่เปิดเป็นสาธารณะ รูปจะไม่ขึ้นบนเว็บไซต์. แนะนำรูปไม่เกิน 1 MB (กว้าง ~1600px) เพื่อให้เว็บโหลดเร็ว';
   function cmsField(f, v) {
     var k = f[0], t = f[2], id = 'cf-' + k;
@@ -1318,19 +1339,27 @@
     return o;
   }
   function cmsSave(key, value) {
-    return api('saveSiteContent', { key: key, value: value }).then(function () { CMSD.data[key] = value; toast('บันทึกแล้ว'); });
+    return api('saveSiteContent', { key: key, value: value }).then(function () { if (!CMSD.data) CMSD.data = {}; CMSD.data[key] = value; toast('บันทึกแล้ว'); });
   }
   function viewCms() {
     var tabs = Object.keys(CMS_TABS).map(function (k) { return '<button type="button" data-cms-tab="' + k + '" class="' + (CMSD.tab === k ? 'on' : '') + '">' + CMS_TABS[k].label + '</button>'; }).join('');
     var load = CMSD.tab === 'messages' ? api('listContactMessages') : api('getSiteContentAdmin');
+    var shell = '<div class="seg cms-tabs">' + tabs + '</div><div id="cms-body"></div>';
     return load.then(function (d) {
-      if (CMSD.tab === 'messages') CMSD.msgs = d || []; else CMSD.data = d || {};
-      main().innerHTML = '<div class="seg cms-tabs">' + tabs + '</div><div id="cms-body"></div>';
-      paintCms();
+      if (CMSD.tab === 'messages') CMSD.msgs = Array.isArray(d) ? d : []; else CMSD.data = (d && typeof d === 'object') ? d : {};
+      main().innerHTML = shell;
+      try { paintCms(); } catch (err) { cmsFail(err); }
     }).catch(function (e) {
       if (/unknown|ไม่รู้จัก|action/i.test(e && e.message || '')) { main().innerHTML = '<div class="card">' + backendHint('เว็บไซต์ (CMS)').replace('backend/ProjectExt.gs', 'backend/WebsiteExt.gs') + '</div>'; return; }
-      throw e;
+      // โหลดแท็บนี้ไม่สำเร็จ: คงแถบแท็บไว้ให้สลับแท็บอื่นได้ และแจ้งผู้ใช้
+      main().innerHTML = shell;
+      cmsFail(e);
     });
+  }
+  function cmsFail(e) {
+    var el = document.getElementById('cms-body');
+    if (el) el.innerHTML = '<div class="card"><div class="empty">โหลดแท็บนี้ไม่สำเร็จ<div class="muted xs" style="margin-top:6px">' + esc((e && e.message) || '') + '</div><button class="btn small" style="margin-top:10px" data-cms-tab="' + esc(CMSD.tab) + '">ลองใหม่</button></div></div>';
+    handleErr(e);
   }
   function paintCms() {
     var t = CMSD.tab, def = CMS_TABS[t], el = document.getElementById('cms-body'), html = '';
@@ -1341,23 +1370,23 @@
           '<td><button class="btn small" data-cms-msg="' + esc(m.id) + '" data-st="' + (m.status === 'done' ? 'new' : 'done') + '">' + (m.status === 'done' ? '✓ ติดต่อแล้ว' : 'ทำเครื่องหมายว่าติดต่อแล้ว') + '</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">ยังไม่มีข้อความ</div>') + '</div>';
     } else if (def.list) {
-      var items = (CMSD.data && CMSD.data[t]) || [];
-      html = '<div class="card" style="padding:4px 4px 0"><div class="between" style="padding:14px 16px 6px"><div class="muted sm">' + items.length + ' รายการ' + (items.length ? '' : ' — ยังไม่มีรายการ เว็บไซต์จะแสดงเนื้อหาตั้งต้น') + '</div><button class="btn small primary" data-cms-add>+ เพิ่ม</button></div>' +
+      var items = cmsItems(t), shown = items.filter(function (x) { return x && x.active !== false && x.active !== 'false'; }).length;
+      html = '<div class="card" style="padding:4px 4px 0"><div class="between" style="padding:14px 16px 6px"><div class="muted sm">' + items.length + ' รายการ' + (items.length ? ' · แสดง ' + shown + ' · ซ่อน ' + (items.length - shown) : '') + (items.length ? '' : ' — ยังไม่มีรายการ เว็บไซต์จะแสดงเนื้อหาตั้งต้น') + '</div><button class="btn small primary" data-cms-add>+ เพิ่ม</button></div>' +
         (items.length ? '<div class="table-wrap"><table class="dt"><tbody>' + items.map(function (it, i) {
           var on = it.active !== false && it.active !== 'false';
           return '<tr><td><b>' + esc(String(it[def.title] || '(ไม่มีชื่อ)').split('\n')[0]) + '</b><div class="muted xs">' + esc(it[def.sub] || '') + '</div></td><td><span class="badge ' + (on ? 'b-done' : 'b-wait') + '">' + (on ? 'แสดง' : 'ซ่อน') + '</span></td>' +
             '<td class="right nowrap"><button class="icon-btn" aria-label="เลื่อนขึ้น" data-cms-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="icon-btn" aria-label="แก้ไข" data-cms-edit="' + i + '">✎</button><button class="icon-btn danger" aria-label="ลบ" data-cms-del="' + i + '">🗑</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '') + '</div>';
     } else {
-      var obj = (CMSD.data && CMSD.data[t]) || {};
+      var obj = cmsObj(t);
       html = '<form class="card" id="cms-form"><div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, obj[f[0]]); }).join('') + '</div><div class="modal-foot"><button type="submit" class="btn primary">บันทึก</button></div></form>';
     }
     el.innerHTML = html;
     var form = document.getElementById('cms-form');
-    if (form) form.addEventListener('submit', function (e) { e.preventDefault(); cmsSave(t, cmsRead(form, def)).catch(handleErr); });
+    if (form) form.addEventListener('submit', function (e) { e.preventDefault(); var o = cmsRead(form, def), er = cmsValidate(t, o); if (er) return toast(er, true); cmsSave(t, o).catch(handleErr); });
   }
   function cmsEdit(idx) {
-    var t = CMSD.tab, def = CMS_TABS[t], items = ((CMSD.data && CMSD.data[t]) || []).slice(), it = idx >= 0 ? items[idx] : { active: true };
+    var t = CMSD.tab, def = CMS_TABS[t], items = cmsItems(t), it = idx >= 0 ? (items[idx] || {}) : { active: true };
     modal(idx >= 0 ? 'แก้ไข' + def.label : 'เพิ่ม' + def.label, '<div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, it[f[0]]); }).join('') + '</div>', function (form) {
       var o = cmsRead(form, def);
       if (!String(o[def.title] || '').trim()) { toast('กรุณากรอกชื่อ', true); return false; }
@@ -1369,7 +1398,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-cms-tab],[data-cms-add],[data-cms-edit],[data-cms-del],[data-cms-up],[data-cms-msg]');
     if (!t || S.view !== 'cms') return;
-    var tab = CMSD.tab, items = ((CMSD.data && CMSD.data[tab]) || []).slice();
+    var tab = CMSD.tab, items = cmsItems(tab);
     if (t.hasAttribute('data-cms-tab')) { CMSD.tab = t.getAttribute('data-cms-tab'); return go('cms'); }
     if (t.hasAttribute('data-cms-add')) return cmsEdit(-1);
     if (t.hasAttribute('data-cms-edit')) return cmsEdit(Number(t.getAttribute('data-cms-edit')));
