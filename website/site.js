@@ -18,6 +18,7 @@
     ],
     process: [{ t: 'สำรวจหน้างาน', d: 'เข้าวัดพื้นที่และประเมินความต้องการ' }, { t: 'ออกแบบ & เสนอราคา', d: 'ออกแบบและเสนอราคาพร้อมแบบงาน' }, { t: 'ผลิต & ติดตั้ง', d: 'ผลิตที่โรงงานและติดตั้งหน้างาน' }, { t: 'ส่งมอบ & ดูแล', d: 'ตรวจรับงานและบริการหลังการขาย' }],
     contact: { address: '35 29 พระรามที่ 2 ซอย 83 แขวงแสมดำ เขตบางขุนเทียน กรุงเทพมหานคร 10150', phone: '', line: '', email: '', hours: '', map_embed_url: '' },
+    socials: [],
     faq: [
       { q: 'ปล่องดูดควันคืออะไร และใช้กับงานแบบไหน', a: 'ปล่องดูดควัน (Fume Duct) คือท่อรวบรวมและระบายควัน ไอน้ำมัน และความร้อนจากเครื่องจักร เช่น เครื่องสเตนเตอร์ในโรงงานสิ่งทอ ไปปล่อยหรือเข้าระบบบำบัด เพื่อให้พื้นที่ทำงานปลอดภัยและลดมลภาวะ' },
       { q: 'ระบบกรองอากาศช่วยอะไรได้บ้าง', a: 'ช่วยดักไอน้ำมันและฝุ่นละอองก่อนปล่อยออกสู่ภายนอก ลดกลิ่นและมลภาวะ และช่วยให้โรงงานปฏิบัติตามเกณฑ์ด้านสิ่งแวดล้อม' },
@@ -75,12 +76,36 @@
     if (!el) { el = document.createElement('script'); el.type = 'application/ld+json'; el.id = id; document.head.appendChild(el); }
     el.textContent = JSON.stringify(obj);
   }
+  // ปุ่มโซเชียล: ลิงก์ที่อนุญาต https / tel / mailto เท่านั้น
+  function socialUrl(u) { u = String(u || '').trim(); return /^(https?:\/\/|tel:|mailto:)/i.test(u) ? u : ''; }
+  var SOC = {
+    line: { n: 'LINE', c: '#06C755', g: '<rect x="3" y="4" width="18" height="14" rx="7" fill="currentColor"/><path d="M9 18l-1 3 4-3z" fill="currentColor"/><text x="12" y="14.2" text-anchor="middle" font-size="5.4" font-weight="700" font-family="Arial" fill="#06C755">LINE</text>' },
+    facebook: { n: 'Facebook', c: '#1877F2', g: '<text x="12" y="20" text-anchor="middle" font-size="22" font-weight="700" font-family="Arial" fill="currentColor">f</text>' },
+    instagram: { n: 'Instagram', c: '#E1306C', g: '<rect x="4" y="4" width="16" height="16" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.8" cy="7.2" r="1.2" fill="currentColor"/>' },
+    tiktok: { n: 'TikTok', c: '#111111', g: '<path d="M14 4v10.2a3.2 3.2 0 1 1-3.2-3.2M14 4c.3 2.3 1.8 3.8 4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' },
+    youtube: { n: 'YouTube', c: '#FF0000', g: '<rect x="3" y="6" width="18" height="12" rx="3.5" fill="currentColor"/><path d="M10 9.5v5l4.5-2.5z" fill="#FF0000"/>' },
+    x: { n: 'X', c: '#111111', g: '<path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>' },
+    phone: { n: 'โทรศัพท์', c: '#2E6BB8', g: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' },
+    email: { n: 'อีเมล', c: '#EA4335', g: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 7l8.5 6 8.5-6" fill="none" stroke="currentColor" stroke-width="2"/>' },
+    website: { n: 'เว็บไซต์', c: '#2E6BB8', g: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17" fill="none" stroke="currentColor" stroke-width="1.8"/>' }
+  };
+  function socials(c) {
+    var list = active(c.socials).filter(function (x) { return socialUrl(x.url); });
+    if (!list.length) return; // ไม่มีลิงก์ → คงปุ่มเดิมไว้
+    set('socials', '<div class="soc">' + list.map(function (x) {
+      var d = SOC[x.platform] || SOC.website, label = x.title || d.n, u = socialUrl(x.url), ext = /^https?:/i.test(u);
+      var ic = safeUrl(x.icon_url) ? '<img src="' + esc(driveImg(safeUrl(x.icon_url))) + '" alt="" loading="lazy">' : '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">' + d.g + '</svg>';
+      return '<a class="soc-a" href="' + esc(u) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"><span class="soc-i" style="' + (safeUrl(x.icon_url) ? '' : 'background:' + d.c) + '">' + ic + '</span><span class="soc-t">' + esc(label) + '</span></a>';
+    }).join('') + '</div>');
+  }
   function orgLd(c) {
     var k = c.contact || {}, o = { '@context': 'https://schema.org', '@type': 'GeneralContractor', name: 'บริษัท บุญรวมการช่าง จำกัด', alternateName: 'บุญรวมการช่าง', url: location.origin + '/', description: c.seo.description };
     if (k.address) o.address = { '@type': 'PostalAddress', streetAddress: k.address, addressCountry: 'TH' };
     if (k.phone) o.telephone = k.phone;
     if (k.email) o.email = k.email;
     if (k.hours) o.openingHours = k.hours;
+    var sa = active(c.socials).map(function (x) { return String(x.url || '').trim(); }).filter(function (u) { return /^https?:\/\//i.test(u); });
+    if (sa.length) o.sameAs = sa;
     jsonLd('org-ld', o);
   }
 
@@ -105,6 +130,7 @@
     set('svc', active(c.services).slice(0, 3).map(function (s) { return '<div class="card svc"><div class="ic" aria-hidden="true">' + esc(String(s.title).charAt(0)) + '</div><h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
     set('about', '<div class="ph light">' + img(c.about.image_url, 'ภาพโรงงาน/ทีมงาน') + '</div><div><h2 class="sec-h">' + esc(c.about.title) + '</h2><p class="muted">' + esc(c.about.text) + '</p><div class="pts">' +
       (c.about.points || []).map(function (p) { return '<div class="pt"><i aria-hidden="true">✓</i><div><b>' + esc(p.t) + '</b><br><span>' + esc(p.d) + '</span></div></div>'; }).join('') + '</div></div>');
+    socials(c);
     var fq = (c.faq || []).filter(function (x) { return x && x.q && x.a; });
     set('faq', fq.map(function (x) { return '<details class="card"><summary>' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; }).join(''));
     if (fq.length) jsonLd('faq-ld', { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: fq.map(function (x) { return { '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } }; }) });
