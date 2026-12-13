@@ -56,3 +56,7 @@
 - **โดเมนบริษัท: ยังไม่มีงบ** — canonical, `website/sitemap.xml`, `website/robots.txt` และ `og:image` (3 ไฟล์ html) ตั้งเป็น `https://boonruam-web.pages.dev` ถ้าเปลี่ยนโดเมนต้องแก้ทุกที่นี้
 - CMS มีแท็บ "โซเชียล/ลิงก์" (คีย์ `socials`) — ต้อง deploy Edge Function ใหม่ทั้ง dev และ prod (เพิ่ม `socials` ใน `WEB_KEYS`)
 - รูปเว็บเก็บใน repo แล้ว (ไม่พึ่ง Google Drive); รูปใน CMS ที่ยังเป็นลิงก์ Drive ให้เปลี่ยนเป็น `https://<โดเมนเว็บ>/images/<ชื่อไฟล์>.webp`
+- เพิ่มหน้า `website/about.html` (เกี่ยวกับเรา) + แท็บ CMS: "เกี่ยวกับเรา" (key `about`), "ประวัติ/ไทม์ไลน์" (`timeline`), "คำถามที่พบบ่อย" (`faq`), "โซเชียล/ลิงก์" (`socials`) — **ต้อง deploy Edge Function ใหม่** (WEB_KEYS เพิ่ม socials/faq/timeline) ทั้ง dev และ prod
+- ถ้าไม่ตั้งโซเชียลใน CMS เว็บจะสร้างไอคอน LINE/โทร/อีเมลจากแท็บ "ข้อมูลติดต่อ" ให้เอง
+- CMS ช่องรูปมีปุ่ม "เลือกจากคลังรูปของเว็บ" (รายการใน `WEB_IMAGES` ของ `frontend/app.js`; เพิ่มไฟล์ใหม่ใน `website/images/` แล้วเพิ่มชื่อในรายการ) ใช้ `WEBSITE_URL` ใน `frontend/config.js` — **ตอน merge เข้า prod ต้องตั้งเป็น https://boonruam-web.pages.dev**
+- เนื้อหาเว็บที่เก็บใน CMS แคชในเบราว์เซอร์ 5 นาที (sessionStorage) — บันทึกแล้วอาจต้องรอหรือเปิดแท็บใหม่

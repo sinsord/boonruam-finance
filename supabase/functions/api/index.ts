@@ -414,7 +414,7 @@ async function setUserField(p: Record<string, unknown>, field: 'role' | 'is_acti
 }
 
 // ---------- เว็บไซต์ (CMS) ----------
-const WEB_KEYS = ['banners', 'services', 'posts', 'contact', 'seo', 'stats', 'about', 'process', 'socials'];
+const WEB_KEYS = ['banners', 'services', 'posts', 'contact', 'seo', 'stats', 'about', 'process', 'socials', 'faq', 'timeline'];
 async function siteContent(publicOnly: boolean) {
   const rows = must<{ key: string; value: unknown }[]>(await db.from('site_content').select('key,value'));
   const o: Record<string, unknown> = {};

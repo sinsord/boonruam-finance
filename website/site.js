@@ -10,7 +10,7 @@
       { id: 's2', active: true, title: 'ระบบกรองอากาศ (Air Filtration)', desc: 'ติดตั้งระบบกรองอากาศและดักฝุ่น/ไอน้ำมันสำหรับเครื่องสเตนเตอร์ โดยเลือกสเปกตามหน้างาน', chips: 'ดักฝุ่น/ไอน้ำมัน, เลือกสเปกตามหน้างาน', image_url: 'images/filter-unit-railing.webp' },
       { id: 's3', active: true, title: 'ติดตั้งและซ่อมบำรุง', desc: 'บริการติดตั้งหน้างาน พร้อมสอบถามแผนตรวจเช็กและบำรุงรักษาตามรอบ', chips: 'ติดตั้งหน้างาน, ตรวจเช็กตามรอบ', image_url: 'images/access-door-inspection.webp' }
     ],
-    about: { image_url: 'images/platform-duct-team.webp', title: 'เกี่ยวกับบุญรวมการช่าง', text: 'รับงานโลหะสเตนเลส เน้นปล่องดูดควันและระบบกรองอากาศสำหรับเครื่องสเตนเตอร์', points: [] },
+    about: { image_url: 'images/platform-duct-team.webp', title: 'เกี่ยวกับบุญรวมการช่าง', story: '', text: 'รับงานโลหะสเตนเลส เน้นปล่องดูดควันและระบบกรองอากาศสำหรับเครื่องสเตนเตอร์', points: [] },
     posts: [
       { id: 'p1', active: true, title: 'ตัวอย่างงานปล่องดูดควัน', category: 'ปล่องดูดควัน', year: '', image_url: 'images/stack-tall-exterior.webp', body: '' },
       { id: 'p2', active: true, title: 'ตัวอย่างระบบกรองอากาศ', category: 'ระบบกรองอากาศ', year: '', image_url: 'images/filter-unit-machine.webp', body: '' },
@@ -19,6 +19,7 @@
     process: [{ t: 'สำรวจหน้างาน', d: 'เข้าวัดพื้นที่และประเมินความต้องการ' }, { t: 'ออกแบบ & เสนอราคา', d: 'ออกแบบและเสนอราคาพร้อมแบบงาน' }, { t: 'ผลิต & ติดตั้ง', d: 'ผลิตที่โรงงานและติดตั้งหน้างาน' }, { t: 'ส่งมอบ & ดูแล', d: 'ตรวจรับงานและบริการหลังการขาย' }],
     contact: { address: '35 29 พระรามที่ 2 ซอย 83 แขวงแสมดำ เขตบางขุนเทียน กรุงเทพมหานคร 10150', phone: '', line: '', email: '', hours: '', map_embed_url: '' },
     socials: [],
+    timeline: [],
     faq: [
       { q: 'ปล่องดูดควันคืออะไร และใช้กับงานแบบไหน', a: 'ปล่องดูดควัน (Fume Duct) คือท่อรวบรวมและระบายควัน ไอน้ำมัน และความร้อนจากเครื่องจักร เช่น เครื่องสเตนเตอร์ในโรงงานสิ่งทอ ไปปล่อยหรือเข้าระบบบำบัด เพื่อให้พื้นที่ทำงานปลอดภัยและลดมลภาวะ' },
       { q: 'ระบบกรองอากาศช่วยอะไรได้บ้าง', a: 'ช่วยดักไอน้ำมันและฝุ่นละอองก่อนปล่อยออกสู่ภายนอก ช่วยลดกลิ่นและมลภาวะจากโรงงาน' },
@@ -59,7 +60,7 @@
   var IC = { pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>', tel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>', chat: '<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' };
 
   function chrome(c, page) {
-    var nav = [['index.html', 'หน้าแรก', 'home'], ['services.html', 'บริการ', 'services'], ['index.html#about', 'เกี่ยวกับเรา', ''], ['index.html#works', 'ผลงาน', ''], ['contact.html', 'ติดต่อ', 'contact']];
+    var nav = [['index.html', 'หน้าแรก', 'home'], ['services.html', 'บริการ', 'services'], ['about.html', 'เกี่ยวกับเรา', 'about'], ['index.html#works', 'ผลงาน', ''], ['contact.html', 'ติดต่อ', 'contact']];
     set('site-header', '<div class="wrap"><a class="logo" href="index.html">' + LOGO + '<span><b>บุญรวมการช่าง</b><small>BOONRUAM KRANCHANG CO.,LTD.</small></span></a><nav class="menu" aria-label="เมนูหลัก">' +
       nav.map(function (n) { return '<a class="nav-a' + (n[2] === page ? ' on' : '') + '" href="' + n[0] + '">' + n[1] + '</a>'; }).join('') + '<a class="btn" href="contact.html">ติดต่อเรา</a></nav></div>');
     var k = c.contact;
@@ -91,7 +92,14 @@
   };
   function socials(c) {
     var list = active(c.socials).filter(function (x) { return socialUrl(x.url); });
-    if (!list.length) return; // ไม่มีลิงก์ → คงปุ่มเดิมไว้
+    if (!list.length) {
+      // ยังไม่ได้ตั้งค่าใน CMS → สร้างจากข้อมูลติดต่อที่มี (โทร/LINE/อีเมล)
+      var k = c.contact || [], ph = String(k.phone || '').replace(/[^\d+]/g, ''), ln = String(k.line || '').trim(), em = String(k.email || '').trim();
+      if (ln) list.push({ platform: 'line', title: 'LINE', url: ln.charAt(0) === '@' ? 'https://line.me/R/ti/p/%40' + encodeURIComponent(ln.slice(1)) : 'https://line.me/ti/p/~' + encodeURIComponent(ln) });
+      if (ph) list.push({ platform: 'phone', title: 'โทร ' + k.phone, url: 'tel:' + ph });
+      if (em) list.push({ platform: 'email', title: 'อีเมล', url: 'mailto:' + em });
+    }
+    if (!list.length) return; // ไม่มีข้อมูลเลย → คงปุ่มเดิมไว้
     set('socials', '<div class="soc">' + list.map(function (x) {
       var d = SOC[x.platform] || SOC.website, label = x.title || d.n, u = socialUrl(x.url), ext = /^https?:/i.test(u);
       var ic = safeUrl(x.icon_url) ? '<img src="' + esc(driveImg(safeUrl(x.icon_url))) + '" alt="" loading="lazy">' : '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">' + d.g + '</svg>';
@@ -127,14 +135,24 @@
       steps.map(function (_, i) { return '<button type="button" class="sl-dot' + (i === 0 ? ' on' : '') + '" aria-label="ไปสไลด์ที่ ' + (i + 1) + '"></button>'; }).join('') + '</div>' : '';
     set('hero', '<div class="slides" aria-live="off">' + slides + '</div>' + ctl);
     initSlider($('hero'), steps);
-    set('svc', active(c.services).slice(0, 3).map(function (s) { return '<div class="card svc"><div class="ic" aria-hidden="true">' + esc(String(s.title).charAt(0)) + '</div><h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
+    set('svc', active(c.services).slice(0, 3).map(function (s) { return '<div class="card svc">' + (safeUrl(s.image_url) ? '<div class="svc-img">' + img(s.image_url, s.title) + '</div>' : '<div class="ic" aria-hidden="true">' + esc(String(s.title).charAt(0)) + '</div>') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
     set('about', '<div class="ph light">' + img(c.about.image_url, 'ภาพโรงงาน/ทีมงาน') + '</div><div><h2 class="sec-h">' + esc(c.about.title) + '</h2><p class="muted">' + esc(c.about.text) + '</p><div class="pts">' +
-      (c.about.points || []).map(function (p) { return '<div class="pt"><i aria-hidden="true">✓</i><div><b>' + esc(p.t) + '</b><br><span>' + esc(p.d) + '</span></div></div>'; }).join('') + '</div></div>');
+      (c.about.points || []).map(function (p) { return '<div class="pt"><i aria-hidden="true">✓</i><div><b>' + esc(p.t) + '</b><br><span>' + esc(p.d) + '</span></div></div>'; }).join('') + '</div><p style="margin-top:20px"><a class="btn" href="about.html">อ่านเกี่ยวกับเราเพิ่มเติม →</a></p></div>');
     socials(c);
-    var fq = (c.faq || []).filter(function (x) { return x && x.q && x.a; });
+    var fq = active(c.faq).filter(function (x) { return x && x.q && x.a; });
     set('faq', fq.map(function (x) { return '<details class="card"><summary>' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; }).join(''));
     if (fq.length) jsonLd('faq-ld', { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: fq.map(function (x) { return { '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } }; }) });
     set('works', active(c.posts).slice(0, 6).map(function (p) { return '<div class="card work"><div class="ph light">' + img(p.image_url, 'ภาพผลงาน') + '</div><div class="b"><h3>' + esc(p.title) + '</h3><small>' + esc(p.category) + (p.year ? ' · ' + esc(p.year) : '') + '</small></div></div>'; }).join(''));
+  }
+  function para(t) { return String(t || '').split(/\n{2,}/).map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) { return '<p>' + esc(x).replace(/\n/g, '<br>') + '</p>'; }).join(''); }
+  function aboutPage(c) {
+    var a = c.about || {}, tl = active(c.timeline), svc = active(c.services);
+    set('about-intro', '<h1>' + esc(a.title || 'เกี่ยวกับบุญรวมการช่าง') + '</h1><p>' + esc(a.text || '') + '</p>');
+    set('about-story', (para(a.story) || '') ? '<div class="about"><div class="ph light">' + img(a.image_url, 'ภาพบริษัท') + '</div><div class="story"><h2 class="sec-h">เรื่องราวของเรา</h2>' + para(a.story) + '</div></div>' : (safeUrl(a.image_url) ? '<div class="ph light wide">' + img(a.image_url, 'ภาพบริษัท') + '</div>' : ''));
+    var tlWrap = $('about-timeline-wrap'); if (tlWrap) tlWrap.style.display = tl.length ? '' : 'none';
+    set('about-timeline', tl.map(function (x) { return '<div class="tl-i"><div class="tl-y">' + esc(x.year || '') + '</div><div><b>' + esc(x.title) + '</b>' + (x.desc ? '<p>' + esc(x.desc) + '</p>' : '') + '</div></div>'; }).join(''));
+    set('about-do', svc.map(function (s) { return '<div class="card svc">' + (safeUrl(s.image_url) ? '<div class="svc-img">' + img(s.image_url, s.title) + '</div>' : '') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
+    socials(c);
   }
   function services(c) {
     set('svc-blocks', active(c.services).map(function (s) { return '<div class="card blk"><div class="ph light">' + img(s.image_url, s.title) + '</div><div><h2>' + esc(s.title) + '</h2><p>' + esc(s.desc) + '</p><div class="chips">' + chips(s.chips) + '</div></div></div>'; }).join(''));
@@ -199,7 +217,7 @@
   function render(c) {
     var page = document.body.getAttribute('data-page');
     chrome(c, page);
-    if (page === 'home') home(c); else if (page === 'services') services(c); else if (page === 'contact') contact(c);
+    if (page === 'home') home(c); else if (page === 'about') aboutPage(c); else if (page === 'services') services(c); else if (page === 'contact') contact(c);
   }
   render(DEFAULTS);
   if (CFG.API_URL) {

@@ -1307,7 +1307,10 @@
   var CMS_TABS = {
     banners: { label: 'แบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กเหนือหัวข้อ (ไม่บังคับ)', 'text', 'ข้อความสั้น ๆ ในกรอบเม็ดยาเล็ก ๆ ที่อยู่เหนือหัวข้อใหญ่ของแบนเนอร์หน้าแรกของเว็บไซต์ เช่น “งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ” ใช้บอกหมวดงานแบบสั้น ๆ ถ้าไม่ต้องการ เว้นว่างไว้ ป้ายจะไม่แสดง', 'เช่น งานโลหะ · สเตนเลส'], ['subtitle', 'คำอธิบาย', 'textarea'], ['image_url', 'รูปที่ 1 (รูปหลัก)', 'image'], ['image_url2', 'รูปที่ 2 (ไม่บังคับ)', 'image'], ['image_url3', 'รูปที่ 3 (ไม่บังคับ)', 'image'], ['image_url4', 'รูปที่ 4 (ไม่บังคับ)', 'image'], ['image_url5', 'รูปที่ 5 (ไม่บังคับ)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     services: { label: 'บริการ', list: true, title: 'title', sub: 'chips', fields: [['title', 'ชื่อบริการ', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['chips', 'จุดเด่น (คั่นด้วยจุลภาค)', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    about: { label: 'เกี่ยวกับเรา', fields: [['title', 'หัวข้อหน้า (เช่น เกี่ยวกับบุญรวมการช่าง)', 'text'], ['text', 'ข้อความแนะนำสั้น ๆ ใต้หัวข้อ', 'textarea'], ['story', 'เรื่องราว/ประวัติบริษัท (เว้นบรรทัดว่างเพื่อแยกย่อหน้า)', 'textarea', '', '', 8], ['image_url', 'รูปประกอบหน้าเกี่ยวกับเรา', 'image']] },
+    timeline: { label: 'ประวัติ/ไทม์ไลน์', list: true, title: 'title', sub: 'year', fields: [['year', 'ปี / ช่วงเวลา (เช่น 2560)', 'text'], ['title', 'หัวข้อเหตุการณ์', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     posts: { label: 'ผลงาน/บทความ', list: true, title: 'title', sub: 'category', fields: [['title', 'ชื่อผลงาน/บทความ', 'text'], ['category', 'หมวด', 'text'], ['year', 'ปี', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['body', 'เนื้อหา', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    faq: { label: 'คำถามที่พบบ่อย', list: true, title: 'q', sub: 'a', fields: [['q', 'คำถาม', 'text'], ['a', 'คำตอบ', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     socials: { label: 'โซเชียล/ลิงก์', list: true, title: 'title', sub: 'platform', fields: [['platform', 'ประเภท', 'select', [['line', 'LINE'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X (Twitter)'], ['phone', 'โทรศัพท์'], ['email', 'อีเมล'], ['website', 'เว็บไซต์/อื่น ๆ']]], ['title', 'ข้อความใต้ไอคอน (เช่น LINE Official)', 'text'], ['url', 'ลิงก์ (https://… หรือ tel:0812345678 หรือ mailto:ชื่อ@อีเมล)', 'text'], ['icon_url', 'รูปโลโก้/ไอคอนของตัวเอง (ไม่บังคับ — ถ้าไม่ใส่ ระบบใช้ไอคอนมาตรฐานของประเภทที่เลือก)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     contact: { label: 'ข้อมูลติดต่อ', fields: [['address', 'ที่อยู่', 'textarea'], ['phone', 'โทรศัพท์', 'text'], ['line', 'LINE ID', 'text'], ['email', 'อีเมล', 'text'], ['hours', 'เวลาทำการ', 'text'], ['map_embed_url', 'ลิงก์ฝังแผนที่ (Google Maps Embed https://)', 'url']] },
     seo: { label: 'SEO', fields: [['title', 'ชื่อหน้า (title)', 'text'], ['description', 'คำอธิบาย (description)', 'textarea'], ['keywords', 'คำค้น (keywords)', 'text']] },
@@ -1328,13 +1331,35 @@
   function cmsField(f, v) {
     var k = f[0], t = f[2], id = 'cf-' + k;
     if (t === 'checkbox') return '<div class="field full"><label class="chk"><input type="checkbox" name="' + k + '"' + (v !== false && v !== 'false' ? ' checked' : '') + '> ' + esc(f[1]) + '</label></div>';
-    if (t === 'textarea') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><textarea id="' + id + '" name="' + k + '" rows="3">' + esc(v) + '</textarea></div>';
+    if (t === 'textarea') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><textarea id="' + id + '" name="' + k + '" rows="' + (f[5] || 3) + '">' + esc(v) + '</textarea></div>';
     if (t === 'select') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><select id="' + id + '" name="' + k + '">' + f[3].map(function (o) { return '<option value="' + o[0] + '"' + (String(v || f[3][0][0]) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
     var first = !/^image_url[2-5]$/.test(k);
-    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + (first ? ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span>' : '') + '</label><div class="imgrow"><div class="imgcol"><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '">' + (first ? '<div class="hint">วางลิงก์จาก Google Drive หรือเว็บอื่นได้ (ต้องเปิดให้ทุกคนดูได้) · ชี้ ⓘ เพื่อดูวิธี · ใส่ได้สูงสุด 5 รูป เว็บไซต์จะเลื่อนรูปให้เอง' + '</div>' : '') + '</div><div class="prev slot">' + cmsPrev(v) + '</div></div></div>';
+    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + (first ? ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span>' : '') + '</label><div class="imgrow"><div class="imgcol"><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '">' + (first ? '<div class="hint">วางลิงก์จาก Google Drive หรือเว็บอื่นได้ (ต้องเปิดให้ทุกคนดูได้) · ชี้ ⓘ เพื่อดูวิธี · ใส่ได้สูงสุด 5 รูป เว็บไซต์จะเลื่อนรูปให้เอง' + '</div>' : '') + '</div><button type="button" class="btn small" data-img-pick="' + id + '" style="align-self:flex-start">เลือกจากคลังรูปของเว็บ</button></div><div class="prev slot">' + cmsPrev(v) + '</div></div></div>';
     var tip = f[3] ? ' <span class="tip" tabindex="0" role="img" aria-label="คำอธิบาย" data-tip="' + esc(f[3]) + '">ⓘ</span>' : '';
     return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + tip + '</label><input id="' + id + '" name="' + k + '" type="text" value="' + esc(v) + '"' + (f[4] ? ' placeholder="' + esc(f[4]) + '"' : '') + '></div>';
   }
+  // คลังรูปที่เก็บในโฟลเดอร์ website/images ของ repo (เพิ่มไฟล์ใหม่แล้วเพิ่มชื่อที่นี่)
+  var WEB_IMAGES = [['stack-exterior', 'ปล่องภายนอกอาคาร'], ['stack-tall-exterior', 'ปล่องสูงภายนอก'], ['stack-filter-exterior', 'ปล่อง + ชุดกรอง ภายนอก'], ['hall-stenter-line', 'แนวเครื่องสเตนเตอร์ในโรงงาน'], ['hall-duct-run', 'แนวท่อในโรงงาน'], ['duct-over-stenter-team', 'ท่อเหนือเครื่อง + ทีมช่าง'], ['duct-over-stenter-line', 'ท่อเหนือแนวเครื่อง'], ['large-pipes-team', 'ท่อขนาดใหญ่ + ทีมช่าง'], ['filter-unit-railing', 'ชุดกรองอากาศ'], ['filter-unit-machine', 'ชุดกรอง + เครื่องจักร'], ['access-door-inspection', 'ตรวจช่องเปิดซ่อมบำรุง'], ['team-inspect-pipe', 'ทีมตรวจท่อ'], ['platform-duct-team', 'ทีมบนแท่นติดตั้งท่อ'], ['machine-ducts', 'เครื่องจักรพร้อมท่อ']];
+  function pickWebImage(inputId) {
+    var base = String((window.APP_CONFIG && window.APP_CONFIG.WEBSITE_URL) || '').replace(/\/$/, '');
+    if (!base) { toast('ยังไม่ได้ตั้ง WEBSITE_URL ใน config.js', true); return; }
+    var bg = document.createElement('div'); bg.className = 'lightbox';
+    bg.innerHTML = '<div class="lb-box gal"><div class="gal-h"><b>เลือกรูปจากคลังของเว็บไซต์</b><button type="button" class="btn small" data-lb-close>ปิด</button></div><div class="gal-g">' + WEB_IMAGES.map(function (w) {
+      var u = base + '/images/' + w[0] + '.webp';
+      return '<button type="button" class="gal-i" data-gal="' + esc(u) + '"><img src="' + esc(u) + '" alt="' + esc(w[1]) + '" loading="lazy"><span>' + esc(w[1]) + '</span></button>';
+    }).join('') + '</div></div>';
+    bg.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-gal]');
+      if (b) {
+        var inp = document.getElementById(inputId);
+        if (inp) { inp.value = b.getAttribute('data-gal'); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('focusout', { bubbles: true })); }
+        bg.remove(); return;
+      }
+      if (e.target === bg || e.target.hasAttribute('data-lb-close')) bg.remove();
+    });
+    document.body.appendChild(bg);
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-img-pick]'); if (b) { e.preventDefault(); pickWebImage(b.getAttribute('data-img-pick')); } });
   function cmsRead(form, def) {
     var o = {};
     def.fields.forEach(function (f) { var el = form.elements[f[0]]; o[f[0]] = f[2] === 'checkbox' ? el.checked : el.value.trim(); });
