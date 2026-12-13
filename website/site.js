@@ -8,15 +8,21 @@
     services: [
       { id: 's1', active: true, title: 'ปล่องดูดควัน (Fume Duct)', desc: 'ออกแบบและผลิตปล่องดูดควันสเตนเลสสำหรับโรงงานสิ่งทอและอุตสาหกรรม ตามขนาดและหน้างานของลูกค้า', chips: 'สเตนเลส, ออกแบบตามหน้างาน', image_url: 'images/large-pipes-team.webp' },
       { id: 's2', active: true, title: 'ระบบกรองอากาศ (Air Filtration)', desc: 'ติดตั้งระบบกรองอากาศและดักฝุ่น/ไอน้ำมันสำหรับเครื่องสเตนเตอร์ โดยเลือกสเปกตามหน้างาน', chips: 'ดักฝุ่น/ไอน้ำมัน, เลือกสเปกตามหน้างาน', image_url: 'images/filter-unit-railing.webp' },
-      { id: 's3', active: true, title: 'ติดตั้งและซ่อมบำรุง', desc: 'บริการติดตั้งหน้างาน พร้อมสอบถามแผนตรวจเช็กและบำรุงรักษาตามรอบ', chips: 'ติดตั้งหน้างาน, ตรวจเช็กตามรอบ', image_url: 'images/access-door-inspection.webp' }
+      { id: 's3', active: true, title: 'ติดตั้งและซ่อมบำรุง', desc: 'บริการติดตั้งหน้างาน พร้อมสอบถามแผนตรวจเช็กและบำรุงรักษาตามรอบ', chips: 'ติดตั้งหน้างาน, ตรวจเช็กตามรอบ', image_url: 'images/access-door-inspection.webp' },
+      {"id": "s4", "active": true, "title": "งานผลิตท่อดักท์โลหะ (Custom Duct Fabrication)", "desc": "ผลิตท่อดักท์และชิ้นส่วนโลหะตามแบบสำหรับโรงงานอุตสาหกรรม", "chips": "", "image_url": "images/large-pipes-team.webp"},
+      {"id": "s5", "active": true, "title": "งานสเตนเลสแปรรูป", "desc": "งานแปรรูปและผลิตชิ้นส่วนสเตนเลสตามแบบที่ลูกค้าต้องการ", "chips": "", "image_url": "images/machine-ducts.webp"},
+      {"id": "s6", "active": true, "title": "ระบบท่อดูดควันเครื่องสเตนเตอร์", "desc": "ออกแบบและติดตั้งระบบท่อดูดควันสำหรับเครื่องสเตนเตอร์ในโรงงานสิ่งทอ", "chips": "", "image_url": "images/duct-over-stenter-line.webp"}
     ],
     about: { image_url: 'images/platform-duct-team.webp', title: 'เกี่ยวกับบุญรวมการช่าง', story: '', text: 'รับงานโลหะสเตนเลส เน้นปล่องดูดควันและระบบกรองอากาศสำหรับเครื่องสเตนเตอร์', points: [] },
     posts: [
       { id: 'p1', active: true, title: 'ตัวอย่างงานปล่องดูดควัน', category: 'ปล่องดูดควัน', year: '', image_url: 'images/stack-tall-exterior.webp', body: '' },
       { id: 'p2', active: true, title: 'ตัวอย่างระบบกรองอากาศ', category: 'ระบบกรองอากาศ', year: '', image_url: 'images/filter-unit-machine.webp', body: '' },
-      { id: 'p3', active: true, title: 'ตัวอย่างงานติดตั้งหน้างาน', category: 'ติดตั้ง', year: '', image_url: 'images/team-inspect-pipe.webp', body: '' }
+      { id: 'p3', active: true, title: 'ตัวอย่างงานติดตั้งหน้างาน', category: 'ติดตั้ง', year: '', image_url: 'images/team-inspect-pipe.webp', body: '' },
+      {"id": "p4", "active": true, "title": "ตัวอย่างงานท่อในโรงงาน", "category": "ท่อดูดควัน", "year": "", "image_url": "images/hall-duct-run.webp", "body": ""},
+      {"id": "p5", "active": true, "title": "ตัวอย่างงานท่อเหนือเครื่องสเตนเตอร์", "category": "ท่อดูดควัน", "year": "", "image_url": "images/duct-over-stenter-line.webp", "body": ""},
+      {"id": "p6", "active": true, "title": "ตัวอย่างงานชุดกรองอากาศ", "category": "ระบบกรองอากาศ", "year": "", "image_url": "images/filter-unit-railing.webp", "body": ""}
     ],
-    process: [{ t: 'สำรวจหน้างาน', d: 'เข้าวัดพื้นที่และประเมินความต้องการ' }, { t: 'ออกแบบ & เสนอราคา', d: 'ออกแบบและเสนอราคาพร้อมแบบงาน' }, { t: 'ผลิต & ติดตั้ง', d: 'ผลิตที่โรงงานและติดตั้งหน้างาน' }, { t: 'ส่งมอบ & ดูแล', d: 'ตรวจรับงานและบริการหลังการขาย' }],
+    process: [{"t": "สำรวจหน้างาน", "d": "เข้าวัดพื้นที่และประเมินความต้องการ"}, {"t": "ออกแบบ & เสนอราคา", "d": "ออกแบบและเสนอราคาพร้อมแบบงาน"}, {"t": "ผลิต", "d": "ผลิตชิ้นงานตามแบบที่โรงงาน"}, {"t": "ติดตั้งหน้างาน", "d": "ติดตั้งและเชื่อมต่อระบบที่หน้างาน"}, {"t": "ตรวจ & ส่งมอบ", "d": "ตรวจความเรียบร้อยและส่งมอบงาน"}, {"t": "ดูแลหลังการติดตั้ง", "d": "บริการสอบถามและดูแลหลังส่งมอบ"}],
     contact: { address: '35 29 พระรามที่ 2 ซอย 83 แขวงแสมดำ เขตบางขุนเทียน กรุงเทพมหานคร 10150', phone: '', line: '', email: '', hours: '', map_embed_url: '' },
     socials: [],
     timeline: [],
@@ -25,7 +31,8 @@
       { q: 'ระบบกรองอากาศช่วยอะไรได้บ้าง', a: 'ช่วยดักไอน้ำมันและฝุ่นละอองก่อนปล่อยออกสู่ภายนอก ช่วยลดกลิ่นและมลภาวะจากโรงงาน' },
       { q: 'ขอใบเสนอราคาต้องเตรียมข้อมูลอะไร', a: 'แจ้งประเภทและรุ่นเครื่องจักร ตำแหน่งโรงงาน ขนาดพื้นที่หรือระยะท่อโดยประมาณ และรูปถ่ายหน้างาน ทางทีมงานจะนัดสำรวจหน้างานเพื่อประเมินและเสนอราคาพร้อมแบบงาน' },
       { q: 'มีบริการซ่อมบำรุงหลังติดตั้งหรือไม่', a: 'สอบถามรายละเอียดบริการติดตั้งและการดูแลหลังติดตั้งได้ที่หน้าติดต่อเรา' },
-      { q: 'ติดต่อสอบถามหรือขอสำรวจหน้างานได้อย่างไร', a: 'กรอกแบบฟอร์มที่หน้าติดต่อเรา ทีมงานจะติดต่อกลับโดยเร็ว' }
+      { q: 'ติดต่อสอบถามหรือขอสำรวจหน้างานได้อย่างไร', a: 'กรอกแบบฟอร์มที่หน้าติดต่อเรา ทีมงานจะติดต่อกลับโดยเร็ว' },
+      {"id": "f6", "active": true, "q": "งานใช้เวลานานแค่ไหน", "a": "ขึ้นอยู่กับขนาดและรูปแบบของงาน ทีมงานจะแจ้งระยะเวลาให้หลังสำรวจหน้างานและเสนอราคา"}
     ],
     seo: { title: 'บุญรวมการช่าง — ปล่องดูดควันและระบบกรองอากาศ', description: 'รับผลิตและติดตั้งปล่องดูดควัน ระบบกรองอากาศสำหรับเครื่องสเตนเตอร์ ครบวงจร', keywords: 'ปล่องดูดควัน, ระบบกรองอากาศ, สเตนเตอร์, งานสเตนเลส' }
   };
@@ -120,7 +127,7 @@
   var heroTimer = null;
   function home(c) {
     var list = active(c.banners); if (!list.length) list = DEFAULTS.banners;
-    var stats = !(c.stats || []).length ? '' : '<div class="stats">' + c.stats.map(function (s) { return '<div><b>' + esc(s.n) + '</b><span>' + esc(s.l) + '</span></div>'; }).join('') + '</div>';
+    var stats = !(c.stats || []).length ? '' : '<div class="stats">' + c.stats.slice(0, 4).map(function (s) { return '<div><b>' + esc(s.n) + '</b><span>' + esc(s.l) + '</span></div>'; }).join('') + '</div>';
     function imgsOf(b) { return [b.image_url, b.image_url2, b.image_url3, b.image_url4, b.image_url5].filter(function (u) { return safeUrl(u); }).slice(0, 5); }
     var steps = [];
     var slides = list.map(function (b, i) {
