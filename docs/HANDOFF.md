@@ -1,0 +1,51 @@
+# HANDOFF — บุญรวมการช่าง (สถานะงาน ณ 13 ธ.ค. 2026)
+
+เอกสารส่งต่องาน: อ่านไฟล์นี้ + `docs/DEPLOYMENT.md` ก่อนทำงานต่อบนเครื่องอื่น/เซสชันใหม่
+(ไม่มี password/token ในไฟล์นี้ — เก็บไว้ที่ Supabase secrets / Cloudflare / password manager)
+
+## ภาพรวม
+- Repo: https://github.com/sinsord/boonruam-finance
+- `frontend/` = แอปหลังบ้านการเงิน (LINE LIFF), `website/` = เว็บบริษัท + CMS (CMS อยู่ในแอป)
+- Backend: Supabase Edge Function `supabase/functions/api/index.ts` + Postgres + Storage bucket `project-docs` (private)
+- Branch: `dev` = กำลังพัฒนา/ทดสอบ, `prod` = ระบบจริง (เตรียมไว้ ยังไม่ใช้), `main` = ระบบเก่า GitHub Pages + Apps Script (ห้ามแตะ)
+- Cloudflare Pages (auto-deploy เมื่อ push): `boonruam-app-dev`→dev/frontend, `boonruam-web-dev`→dev/website, `boonruam-app`→prod/frontend, `boonruam-web`→prod/website
+- URL dev: แอป https://boonruam-app-dev.pages.dev , เว็บ https://boonruam-web-dev.pages.dev
+- Supabase ref: dev `semgbxlryrhozbrqnsvs`, prod `ixyuirsuhxvceqfewntg` (migrations 0003/0004 + function ล่าสุดติดตั้งทั้งสองแล้ว)
+
+## กฎที่ตกลงกันไว้
+- ตอบ/คุยภาษาไทย
+- ยังไม่ Deploy prod จนกว่าผู้ใช้บอกว่า dev OK; ห้าม push `prod`, ห้ามแตะ `main`/Apps Script
+- ห้ามกรอกรหัสผ่าน/โทเคนแทนผู้ใช้ (ผู้ใช้สมัคร/OAuth/สร้าง token เอง)
+- ไม่ยกเลิก R2 Paid ใน Cloudflare (เป็นของโปรเจกต์อื่น Popeye Vision)
+- commit ท้ายข้อความด้วย `Co-Authored-By: Claude ...`
+- ไฟล์เป็น CRLF (ระวังตอน patch)
+
+## งานที่ทำแล้ว (บน dev)
+| หมวด | สิ่งที่ทำ |
+|---|---|
+| ใบเสร็จ/เอกสาร | อัปโหลดใบเสร็จในฟอร์มรายการ (PDF/JPG/PNG/WEBP ≤3 MB, ย่อรูปฝั่งเบราว์เซอร์), เอกสารโครงการ ≤5 MB, พรีวิว/lightbox |
+| สถานะโครงการ | โหมดอัตโนมัติตามเอกสาร (PO→รอดำเนินการ, รูปหน้างาน→กำลังดำเนินการ, รูปงานเสร็จ→เสร็จสิ้น, ใบเสร็จ+ใบกำกับ→จบงาน) หรือแมนนวล + การ์ดขั้นตอน |
+| ผู้ใช้/สิทธิ์ | เพิ่มผู้ใช้ด้วยลิงก์เชิญ (7 วัน), Role Matrix แก้ได้, ซ่อนเมนู/ปุ่มตามสิทธิ์ `can(menu,act)` |
+| เว็บไซต์ | แบนเนอร์สไลด์ (หลายแบนเนอร์ × สูงสุด 5 รูป, เฟด, swipe, dots), ลบปุ่ม CTA เหลือ "ดูบริการทั้งหมด →", `.wrap` max 1280px, header มือถือกะทัดรัด, cache เนื้อหา 5 นาที, แปลงลิงก์ Google Drive เป็น thumbnail อัตโนมัติ |
+| CMS | ฟิลด์รูปมีช่องพรีวิวขนาดคงที่ + tooltip, ป้ายเล็กเหนือหัวข้อไม่บังคับ, ฟอร์ม/โมดอลกว้างขึ้น, แก้ class `.chk` ชนกัน |
+| หน้ารายการ | ตารางรายการเป็นการ์ดบนมือถือ, ปุ่มบันทึกแสดง "กำลังบันทึก..." |
+| ค่าใช้จ่าย | ตรวจแล้ว Supabase = Free plan, Cloudflare ไม่มียอดเรียกเก็บ; เพิ่มกล่องเตือนในเมนู "โควต้าระบบ" |
+| อื่น ๆ | `_headers` (nosniff, referrer, noindex เฉพาะโฮสต์ dev), cache-busting `?v=` ใน html |
+
+## งานถัดไป (เรียงลำดับ)
+1. **แก้บั๊ก CMS** (จากรายงาน QA): แท็บ SEO error `(CMSD.data[tab] || []).slice is not a function` (app.js ราว 1371–1372 — SEO/ติดต่อเป็น object ใช้ `Array.isArray`/แยก logic แท็บฟอร์ม); แท็บ "ผลงาน/บทความ" โหลดค้าง; ครอบ try/catch รายแท็บ; debounce/onblur พรีวิวรูป (ยิงทุกตัวอักษร → ERR_BLOCKED_BY_ORB); แถบแท็บไม่หายตอนโหลด; toast เมื่อล้มเหลว; validate ช่องติดต่อ; แสดงจำนวนรายการ "แสดง" ต่อแท็บ
+2. **รายการรับ-จ่ายที่ผู้ใช้เพิ่มไม่เข้า DB dev** — ตรวจแล้ว transactions=0 แถว, schema/bucket/RLS ปกติ, log เป็น 200 ทั้งหมด; ยังไม่ทราบสาเหตุ ต้องขอข้อความ error (toast สีแดง) แล้วลองซ้ำทั้งมี/ไม่มีไฟล์
+3. ทำสถิติหน้าแรก (15+, 120+, 100%) ให้แก้ใน CMS ได้ (ตอนนี้เป็นค่า default ใน `website/site.js` DEFAULTS.stats ไม่ใช่ข้อมูลจริง)
+4. ตรวจ/ปรับ UI หน้าผู้ใช้, Role Matrix, โครงการ (ต้องขอภาพหน้าจอจากผู้ใช้)
+5. **ย้ายขึ้น prod** เมื่อผู้ใช้สั่ง: `prod` มี revert commit `c4d9f83` — ต้อง revert การ revert นั้นก่อน (หรือ merge dev ใหม่โดยคง `frontend/config.js` LIFF `2013026541-V9mD6IOR` + API ของ prod และ `website/site-config.js`); แก้ LIFF Endpoint URL ใน LINE Developers เป็น boonruam-app.pages.dev; ให้เจ้าของล็อกอินเป็นคนแรก (คนแรกเป็น owner อัตโนมัติ); ถามก่อนเรื่อง merge เข้า `main`/เลิก Apps Script
+6. (ทางเลือก) ดึง Usage จริงจาก Supabase/Cloudflare — ต้องให้ผู้ใช้สร้าง Access Token ใส่เป็น Edge Function secret เอง
+7. ย้ายรูปเว็บออกจาก Google Drive (เก็บใน repo/R2), โดเมนบริษัท
+8. เนื้อหาจริงของเว็บ (เบอร์/LINE/อีเมล/เวลาทำการ/ผลงาน; ที่อยู่ "35 29" อาจเป็น 35/29; เบอร์ 0899239299 ต้องยืนยัน)
+9. เล็ก ๆ: ซ่อนลูกศรสไลด์, ปรับจังหวะสไลด์, ปุ่มจัดการในตารางบนมือถือ, สถานะ "กำลังอัปโหลด", ตรวจเนื้อหา `_headers` ว่าตรงที่ต้องการ (เคยเขียนทับไฟล์เดิมที่ยังไม่ commit), Supabase Free จะ pause เมื่อไม่ใช้ 7 วัน (โดยเฉพาะ prod), พิจารณาลด cache เหลือ 1 นาที
+
+## วิธี deploy (ย่อ)
+- Frontend/เว็บ: push ขึ้น branch → Cloudflare build เอง
+- Edge Function / SQL: ผ่าน Supabase dashboard (`/functions/api/code` วางโค้ดแล้ว Deploy; `/sql/new` สำหรับ migration) ทั้งสอง project
+- เอกสารเต็ม: `docs/DEPLOYMENT.md`
+
+อ้างอิงเอกสารรายงาน QA: https://claude.ai/artifact/TMo1T6kLvJxvX1EgSziR2y
