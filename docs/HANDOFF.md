@@ -60,3 +60,5 @@
 - ถ้าไม่ตั้งโซเชียลใน CMS เว็บจะสร้างไอคอน LINE/โทร/อีเมลจากแท็บ "ข้อมูลติดต่อ" ให้เอง
 - CMS ช่องรูปมีปุ่ม "เลือกจากคลังรูปของเว็บ" (รายการใน `WEB_IMAGES` ของ `frontend/app.js`; เพิ่มไฟล์ใหม่ใน `website/images/` แล้วเพิ่มชื่อในรายการ) ใช้ `WEBSITE_URL` ใน `frontend/config.js` — **ตอน merge เข้า prod ต้องตั้งเป็น https://boonruam-web.pages.dev**
 - เนื้อหาเว็บที่เก็บใน CMS แคชในเบราว์เซอร์ 5 นาที (sessionStorage) — บันทึกแล้วอาจต้องรอหรือเปิดแท็บใหม่
+- **อัปโหลดรูปเว็บไซต์ (ทำแล้ว ยังไม่ได้ติดตั้ง):** migration `0005_site_images.sql` (bucket สาธารณะ `site-images` + ตาราง `site_images` + ปรับ `usage_stats`) และ Edge Function actions `listSiteImages/uploadSiteImage/importSiteImage/deleteSiteImage/cleanupSiteImages` — ต้องรัน SQL + deploy function ทั้ง dev/prod; CMS มีปุ่ม "อัปโหลดรูป" ในทุกช่องรูปและแท็บ "คลังรูป" (โควต้า 250 MB, ลบอัตโนมัติเมื่อเกิน 80% เฉพาะรูปที่ไม่ได้ใช้และเก่ากว่า 30 วัน) ดูแบบย่อที่ `docs/superpowers/specs/2026-12-13-site-image-upload-design.md`
+- งานถัดไป: จัดเมนู CMS แยกตามหน้า/section พร้อมดูตัวอย่าง (ผู้ใช้ขอ — รอยืนยันการจัดกลุ่ม)

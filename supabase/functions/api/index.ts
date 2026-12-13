@@ -430,8 +430,103 @@ async function submitContact(p: Record<string, unknown>) {
   must(await db.from('contact_messages').insert({ id: uid('msg'), name, phone, company: str(p.company, 160), type: str(p.type, 60), message: str(p.message, 2000) }));
   return { sent: true };
 }
+// ---------- รูปเว็บไซต์ (CMS): อัปโหลด / คลังรูป / ล้างรูปที่ไม่ได้ใช้ ----------
+const SITE_BUCKET = 'site-images';
+const SITE_QUOTA = 250 * 1024 * 1024, SITE_HIGH = 0.8, SITE_LOW = 0.7, SITE_AGE_DAYS = 30, MAX_SITE_IMG = 2 * 1024 * 1024;
+type SiteImg = { id: string; path: string; name: string; bytes: number; uploaded_by: string; created_at: string };
+const siteUrl = (path: string) => db.storage.from(SITE_BUCKET).getPublicUrl(path).data.publicUrl;
+const siteImagesAll = async () => must<SiteImg[]>(await db.from('site_images').select('*').order('created_at', { ascending: true }));
+const sumBytes = (l: SiteImg[]) => l.reduce((a, i) => a + Number(i.bytes), 0);
+// รูปที่ยังถูกอ้างอิงในเนื้อหาเว็บไซต์ (ค้นชื่อไฟล์ในข้อมูล CMS ทั้งหมด)
+async function usedSitePaths(imgs: SiteImg[]) {
+  const rows = must<{ value: unknown }[]>(await db.from('site_content').select('value'));
+  const blob = JSON.stringify(rows.map((r) => r.value));
+  return new Set(imgs.filter((i) => blob.includes(i.path)).map((i) => i.path));
+}
+async function removeSiteImages(list: SiteImg[]) {
+  if (!list.length) return;
+  const r = await db.storage.from(SITE_BUCKET).remove(list.map((i) => i.path));
+  if (r.error) throw new Fail('ลบไฟล์ไม่สำเร็จ: ' + r.error.message);
+  must(await db.from('site_images').delete().in('id', list.map((i) => i.id)));
+}
+// ลบรูปที่ไม่ได้ใช้ (เก่าสุดก่อน) — targetBytes: หยุดเมื่อพื้นที่รวมลดลงถึงเป้า, minAgeDays: ไม่แตะรูปที่ใหม่กว่านี้
+async function cleanSiteImages(u: { display_name: string }, minAgeDays: number, targetBytes?: number) {
+  const imgs = await siteImagesAll(), used = await usedSitePaths(imgs), cutoff = Date.now() - minAgeDays * 86400000;
+  let total = sumBytes(imgs); const victims: SiteImg[] = [];
+  for (const i of imgs) {
+    if (targetBytes != null && total <= targetBytes) break;
+    if (used.has(i.path) || new Date(i.created_at).getTime() > cutoff) continue;
+    victims.push(i); total -= Number(i.bytes);
+  }
+  await removeSiteImages(victims);
+  const freed = victims.reduce((a, i) => a + Number(i.bytes), 0);
+  if (victims.length) await audit(u, 'cleanup', 'site_image', '', 'ลบรูปที่ไม่ได้ใช้ ' + victims.length + ' รูป (' + Math.round(freed / 1024) + ' KB)');
+  return { deleted: victims.length, freed };
+}
+function sniffImage(b: Uint8Array, mime: string) {
+  if (mime === 'image/jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  if (mime === 'image/png') return [0x89, 0x50, 0x4e, 0x47].every((x, i) => b[i] === x);
+  if (mime === 'image/webp') return [0x52, 0x49, 0x46, 0x46].every((x, i) => b[i] === x) && [0x57, 0x45, 0x42, 0x50].every((x, i) => b[8 + i] === x);
+  return false;
+}
+async function storeSiteImage(bytes: Uint8Array, mime: string, name: string, u: U) {
+  const ext = IMG_MIMES[mime];
+  if (!ext) throw new Fail('ชนิดไฟล์ไม่รองรับ (รองรับ .jpg .png .webp)');
+  if (!bytes.length) throw new Fail('ไฟล์ว่างเปล่า');
+  if (bytes.length > MAX_SITE_IMG) throw new Fail('รูปใหญ่เกินกำหนด (สูงสุด 2 MB หลังย่อ)');
+  if (!sniffImage(bytes, mime)) throw new Fail('เนื้อไฟล์ไม่ตรงกับชนิดไฟล์');
+  let imgs = await siteImagesAll();
+  if (sumBytes(imgs) + bytes.length > SITE_QUOTA * SITE_HIGH) {
+    await cleanSiteImages(u, SITE_AGE_DAYS, SITE_QUOTA * SITE_LOW - bytes.length); // ใกล้เต็ม → ล้างรูปเก่าที่ไม่ได้ใช้ก่อน
+    imgs = await siteImagesAll();
+  }
+  if (sumBytes(imgs) + bytes.length > SITE_QUOTA) throw new Fail('โควต้ารูปเว็บไซต์เต็ม (' + Math.round(SITE_QUOTA / 1048576) + ' MB) และไม่มีรูปที่ไม่ได้ใช้ให้ล้าง — ลบรูปในคลังรูปก่อน');
+  const us = await db.rpc('usage_stats');
+  if (!us.error && us.data && Number((us.data as { storage_bytes: number }).storage_bytes) + bytes.length > STORAGE_SOFT_LIMIT) throw new Fail('พื้นที่เก็บไฟล์ของระบบใกล้เต็มโควต้า กรุณาติดต่อเจ้าของระบบ');
+  const path = crypto.randomUUID() + ext, id = uid('img');
+  const up = await db.storage.from(SITE_BUCKET).upload(path, bytes, { contentType: mime, cacheControl: '31536000' });
+  if (up.error) throw new Fail('อัปโหลดไม่สำเร็จ: ' + up.error.message);
+  const ins = await db.from('site_images').insert({ id, path, name: str(name, 120), bytes: bytes.length, uploaded_by: u.display_name });
+  if (ins.error) { await db.storage.from(SITE_BUCKET).remove([path]); throw new Fail(ins.error.message); }
+  await audit(u, 'upload', 'site_image', id, str(name, 120) + ' (' + Math.round(bytes.length / 1024) + ' KB)');
+  return { id, url: siteUrl(path), bytes: bytes.length };
+}
+async function importDriveImage(url: string, u: U) {
+  let host = ''; try { host = new URL(url).hostname; } catch { /* ignore */ }
+  const m = host === 'drive.google.com' && url.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?(?:[^#]*&)?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})/i);
+  if (!m) throw new Fail('รองรับเฉพาะลิงก์ Google Drive (drive.google.com/file/d/…)');
+  const r = await fetch('https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600', { redirect: 'follow' });
+  const mime = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!r.ok || !IMG_MIMES[mime]) throw new Fail('ดึงรูปจาก Drive ไม่ได้ — ตรวจว่าไฟล์แชร์เป็น "ทุกคนที่มีลิงก์" และเป็นไฟล์รูป');
+  const buf = new Uint8Array(await r.arrayBuffer());
+  return await storeSiteImage(buf, mime, 'drive-' + m[1].slice(0, 8), u);
+}
+async function siteImageAdmin(action: string, p: Record<string, unknown>, u: U): Promise<unknown> {
+  switch (action) {
+    case 'listSiteImages': {
+      const imgs = await siteImagesAll(), used = await usedSitePaths(imgs);
+      return { quota_bytes: SITE_QUOTA, total_bytes: sumBytes(imgs), items: imgs.slice().reverse().map((i) => ({ id: i.id, name: i.name, bytes: Number(i.bytes), created_at: i.created_at, uploaded_by: i.uploaded_by, url: siteUrl(i.path), used: used.has(i.path) })) };
+    }
+    case 'uploadSiteImage': {
+      const mime = str(p.mime, 60).toLowerCase();
+      let bytes: Uint8Array;
+      try { bytes = Uint8Array.from(atob(String(p.data_base64 || '')), (c) => c.charCodeAt(0)); } catch { throw new Fail('ไฟล์ไม่ถูกต้อง'); }
+      return await storeSiteImage(bytes, mime, str(p.filename, 120), u);
+    }
+    case 'importSiteImage': return await importDriveImage(str(p.url, 500).trim(), u);
+    case 'deleteSiteImage': {
+      const imgs = await siteImagesAll(), one = imgs.find((i) => i.id === p.id);
+      if (!one) throw new Fail('ไม่พบรูปนี้');
+      if ((await usedSitePaths([one])).has(one.path)) throw new Fail('รูปนี้ยังถูกใช้อยู่ในเนื้อหาเว็บไซต์ กรุณาเอาออกจากเนื้อหาก่อนจึงลบได้');
+      await removeSiteImages([one]); await audit(u, 'delete', 'site_image', one.id, one.name); return { id: one.id };
+    }
+    case 'cleanupSiteImages': return await cleanSiteImages(u, 0);
+  }
+  throw new Fail('ไม่รู้จักคำสั่ง: ' + action);
+}
 async function websiteExt(action: string, p: Record<string, unknown>, u: U): Promise<unknown> {
-  allow(u, 'cms', action === 'getSiteContentAdmin' || action === 'listContactMessages' ? 'view' : 'edit');
+  allow(u, 'cms', action === 'getSiteContentAdmin' || action === 'listContactMessages' || action === 'listSiteImages' ? 'view' : 'edit');
+  if (/SiteImage/.test(action)) return await siteImageAdmin(action, p, u);
   switch (action) {
     case 'getSiteContentAdmin': return await siteContent(false);
     case 'listContactMessages': return must(await db.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(200));
@@ -529,7 +624,8 @@ async function route(action: string, p: Record<string, unknown>, u: U): Promise<
     case 'setUserActive': need(u, ['owner']); return await setUserField(p, 'is_active', !!p.active, u);
     case 'listProjectMembers': case 'listProjectDocs': case 'addProjectMember': case 'updateProjectMember': case 'deleteProjectMember':
     case 'importProjectMembers': case 'addProjectDoc': case 'uploadProjectDoc': case 'deleteProjectDoc': return await projectExt(action, p, u);
-    case 'getSiteContentAdmin': case 'saveSiteContent': case 'listContactMessages': case 'setContactStatus': return await websiteExt(action, p, u);
+    case 'getSiteContentAdmin': case 'saveSiteContent': case 'listContactMessages': case 'setContactStatus':
+    case 'listSiteImages': case 'uploadSiteImage': case 'importSiteImage': case 'deleteSiteImage': case 'cleanupSiteImages': return await websiteExt(action, p, u);
     default: throw new Fail('ไม่รู้จักคำสั่ง: ' + action);
   }
 }

@@ -1314,9 +1314,10 @@
     socials: { label: 'โซเชียล/ลิงก์', list: true, title: 'title', sub: 'platform', fields: [['platform', 'ประเภท', 'select', [['line', 'LINE'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X (Twitter)'], ['phone', 'โทรศัพท์'], ['email', 'อีเมล'], ['website', 'เว็บไซต์/อื่น ๆ']]], ['title', 'ข้อความใต้ไอคอน (เช่น LINE Official)', 'text'], ['url', 'ลิงก์ (https://… หรือ tel:0812345678 หรือ mailto:ชื่อ@อีเมล)', 'text'], ['icon_url', 'รูปโลโก้/ไอคอนของตัวเอง (ไม่บังคับ — ถ้าไม่ใส่ ระบบใช้ไอคอนมาตรฐานของประเภทที่เลือก)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     contact: { label: 'ข้อมูลติดต่อ', fields: [['address', 'ที่อยู่', 'textarea'], ['phone', 'โทรศัพท์', 'text'], ['line', 'LINE ID', 'text'], ['email', 'อีเมล', 'text'], ['hours', 'เวลาทำการ', 'text'], ['map_embed_url', 'ลิงก์ฝังแผนที่ (Google Maps Embed https://)', 'url']] },
     seo: { label: 'SEO', fields: [['title', 'ชื่อหน้า (title)', 'text'], ['description', 'คำอธิบาย (description)', 'textarea'], ['keywords', 'คำค้น (keywords)', 'text']] },
+    images: { label: 'คลังรูป' },
     messages: { label: 'ข้อความจากลูกค้า' }
   };
-  var CMSD = { tab: 'banners', data: null, msgs: null };
+  var CMSD = { tab: 'banners', data: null, msgs: null, imgs: null };
   // แท็บรายการ = array, แท็บฟอร์ม (ติดต่อ/SEO) = object — กันชนิดข้อมูลไม่ตรงทำให้ .slice พัง
   function cmsItems(k) { var v = CMSD.data && CMSD.data[k]; return Array.isArray(v) ? v.slice() : []; }
   function cmsObj(k) { var v = CMSD.data && CMSD.data[k]; return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
@@ -1334,17 +1335,109 @@
     if (t === 'textarea') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><textarea id="' + id + '" name="' + k + '" rows="' + (f[5] || 3) + '">' + esc(v) + '</textarea></div>';
     if (t === 'select') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><select id="' + id + '" name="' + k + '">' + f[3].map(function (o) { return '<option value="' + o[0] + '"' + (String(v || f[3][0][0]) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
     var first = !/^image_url[2-5]$/.test(k);
-    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + (first ? ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span>' : '') + '</label><div class="imgrow"><div class="imgcol"><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '">' + (first ? '<div class="hint">วางลิงก์จาก Google Drive หรือเว็บอื่นได้ (ต้องเปิดให้ทุกคนดูได้) · ชี้ ⓘ เพื่อดูวิธี · ใส่ได้สูงสุด 5 รูป เว็บไซต์จะเลื่อนรูปให้เอง' + '</div>' : '') + '</div><button type="button" class="btn small" data-img-pick="' + id + '" style="align-self:flex-start">เลือกจากคลังรูปของเว็บ</button></div><div class="prev slot">' + cmsPrev(v) + '</div></div></div>';
+    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + (first ? ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span>' : '') + '</label><div class="imgrow"><div class="imgcol"><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '">' + (first ? '<div class="hint">อัปโหลดรูปจากเครื่อง (หรือลากรูปมาวาง / วางรูปที่คัดลอกในช่องนี้) หรือวางลิงก์ก็ได้ · ชี้ ⓘ เพื่อดูวิธีใช้ลิงก์ Drive · ใส่ได้สูงสุด 5 รูป เว็บไซต์จะเลื่อนรูปให้เอง' + '</div>' : '') + '</div><div class="imgbtns"><button type="button" class="btn small primary" data-img-up="' + id + '">อัปโหลดรูป</button><button type="button" class="btn small" data-img-pick="' + id + '">เลือกจากคลังรูป</button><input type="file" accept="image/*" hidden data-img-file="' + id + '"></div></div><div class="prev slot">' + cmsPrev(v) + '</div></div></div>';
     var tip = f[3] ? ' <span class="tip" tabindex="0" role="img" aria-label="คำอธิบาย" data-tip="' + esc(f[3]) + '">ⓘ</span>' : '';
     return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + tip + '</label><input id="' + id + '" name="' + k + '" type="text" value="' + esc(v) + '"' + (f[4] ? ' placeholder="' + esc(f[4]) + '"' : '') + '></div>';
   }
   // คลังรูปที่เก็บในโฟลเดอร์ website/images ของ repo (เพิ่มไฟล์ใหม่แล้วเพิ่มชื่อที่นี่)
   var WEB_IMAGES = [['stack-exterior', 'ปล่องภายนอกอาคาร'], ['stack-tall-exterior', 'ปล่องสูงภายนอก'], ['stack-filter-exterior', 'ปล่อง + ชุดกรอง ภายนอก'], ['hall-stenter-line', 'แนวเครื่องสเตนเตอร์ในโรงงาน'], ['hall-duct-run', 'แนวท่อในโรงงาน'], ['duct-over-stenter-team', 'ท่อเหนือเครื่อง + ทีมช่าง'], ['duct-over-stenter-line', 'ท่อเหนือแนวเครื่อง'], ['large-pipes-team', 'ท่อขนาดใหญ่ + ทีมช่าง'], ['filter-unit-railing', 'ชุดกรองอากาศ'], ['filter-unit-machine', 'ชุดกรอง + เครื่องจักร'], ['access-door-inspection', 'ตรวจช่องเปิดซ่อมบำรุง'], ['team-inspect-pipe', 'ทีมตรวจท่อ'], ['platform-duct-team', 'ทีมบนแท่นติดตั้งท่อ'], ['machine-ducts', 'เครื่องจักรพร้อมท่อ']];
+  // ---------- อัปโหลดรูปเว็บไซต์ ----------
+  function encodeImg(c, q, cb) { c.toBlob(function (b) { if (b && b.type === 'image/webp') return cb(b); c.toBlob(cb, 'image/jpeg', q); }, 'image/webp', q); }
+  function shrinkSiteImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\//.test(file.type)) return reject(new Error('เลือกไฟล์รูปภาพเท่านั้น'));
+      if (file.size > 15 * 1048576) return reject(new Error('ไฟล์ใหญ่เกิน 15 MB'));
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var tries = [[1600, 0.82], [1600, 0.7], [1280, 0.7], [1024, 0.65]], i = 0;
+        (function next() {
+          var d = tries[i++], k = Math.min(1, d[0] / Math.max(img.width, img.height)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          encodeImg(c, d[1], function (b) {
+            if (!b) return reject(new Error('ย่อรูปไม่สำเร็จ'));
+            if (b.size > 1.8 * 1048576 && i < tries.length) return next();
+            if (b.size > 2 * 1048576) return reject(new Error('รูปใหญ่เกินไปแม้ย่อแล้ว'));
+            resolve({ blob: b, name: file.name.replace(/\.[^.]+$/, '') || 'image' });
+          });
+        })();
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('เปิดรูปนี้ไม่ได้ (รองรับ JPG / PNG / WebP)')); };
+      img.src = url;
+    });
+  }
+  function uploadSiteFile(file) {
+    return shrinkSiteImage(file).then(function (r) {
+      return readB64(r.blob).then(function (b64) { return api('uploadSiteImage', { filename: r.name + (r.blob.type === 'image/webp' ? '.webp' : '.jpg'), mime: r.blob.type, data_base64: b64 }); });
+    });
+  }
+  function imgErr(e) {
+    if (/ไม่รู้จักคำสั่ง/.test((e && e.message) || '')) return toast('ฟังก์ชันรูปเว็บไซต์ยังไม่ได้ติดตั้ง — ต้องรัน migration 0005 และ deploy Edge Function ใหม่ที่ Supabase ก่อน', true);
+    handleErr(e);
+  }
+  function uploadIntoField(file, inputId) {
+    var inp = document.getElementById(inputId); if (!file || !inp) return;
+    toast('กำลังอัปโหลดรูป…');
+    uploadSiteFile(file).then(function (r) {
+      inp.value = r.url; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('focusout', { bubbles: true }));
+      toast('อัปโหลดรูปแล้ว ' + fmtBytes(r.bytes));
+    }).catch(imgErr);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-img-up]'); if (!b) return;
+    e.preventDefault(); var f = b.parentNode.querySelector('[data-img-file]'); if (f) f.click();
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.matches && el.matches('input[data-img-file]')) { var f = el.files && el.files[0]; el.value = ''; uploadIntoField(f, el.getAttribute('data-img-file')); }
+    if (el.id === 'lib-file') {
+      var list = Array.prototype.slice.call(el.files || []); el.value = '';
+      if (!list.length) return;
+      var n = 0; toast('กำลังอัปโหลด ' + list.length + ' รูป…');
+      list.reduce(function (p, f) { return p.then(function () { return uploadSiteFile(f).then(function () { n++; }); }); }, Promise.resolve())
+        .then(function () { toast('อัปโหลดแล้ว ' + n + ' รูป'); }).catch(function (er) { imgErr(er); }).then(function () { if (S.view === 'cms') go('cms'); });
+    }
+  });
+  document.addEventListener('paste', function (e) {
+    var el = e.target; if (!(el && el.matches && el.matches('input[data-imgprev]'))) return;
+    var fs = (e.clipboardData && e.clipboardData.files) || [];
+    if (fs.length && /^image\//.test(fs[0].type)) { e.preventDefault(); uploadIntoField(fs[0], el.id); }
+  });
+  document.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('.imgrow')) e.preventDefault(); });
+  document.addEventListener('drop', function (e) {
+    var row = e.target.closest && e.target.closest('.imgrow'); if (!row) return;
+    var inp = row.querySelector('input[data-imgprev]'), fs = (e.dataTransfer && e.dataTransfer.files) || [];
+    if (inp && fs.length) { e.preventDefault(); uploadIntoField(fs[0], inp.id); }
+  });
+  // คลังรูป (แท็บ CMS)
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-img-lib-up],[data-img-clean],[data-img-import],[data-img-del],[data-img-copy]');
+    if (!t || S.view !== 'cms') return;
+    e.preventDefault();
+    var im = CMSD.imgs || { items: [] };
+    if (t.hasAttribute('data-img-lib-up')) { var f = document.getElementById('lib-file'); if (f) f.click(); return; }
+    if (t.hasAttribute('data-img-copy')) { var u = t.getAttribute('data-img-copy'); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('คัดลอกลิงก์แล้ว'); }).catch(function () { prompt('คัดลอกลิงก์นี้', u); }); return; }
+    if (t.hasAttribute('data-img-import')) {
+      var v = (document.getElementById('lib-drive') || {}).value || '';
+      if (!v.trim()) return toast('วางลิงก์ Google Drive ก่อน', true);
+      toast('กำลังนำเข้า…'); return api('importSiteImage', { url: v.trim() }).then(function () { toast('นำเข้ารูปแล้ว'); go('cms'); }).catch(imgErr);
+    }
+    if (t.hasAttribute('data-img-del')) {
+      if (!confirm('ลบรูปนี้ถาวร? กู้คืนไม่ได้')) return;
+      return api('deleteSiteImage', { id: t.getAttribute('data-img-del') }).then(function () { toast('ลบแล้ว'); go('cms'); }).catch(imgErr);
+    }
+    if (t.hasAttribute('data-img-clean')) {
+      var n = im.items.filter(function (x) { return !x.used; }).length;
+      if (!confirm('ลบรูปที่ไม่ได้ใช้ทั้งหมด ' + n + ' รูป? กู้คืนไม่ได้ (รูปที่ยังใช้อยู่จะไม่ถูกลบ)')) return;
+      return api('cleanupSiteImages', {}).then(function (r) { toast('ลบแล้ว ' + ((r && r.deleted) || 0) + ' รูป'); go('cms'); }).catch(imgErr);
+    }
+  });
   function pickWebImage(inputId) {
     var base = String((window.APP_CONFIG && window.APP_CONFIG.WEBSITE_URL) || '').replace(/\/$/, '');
     if (!base) { toast('ยังไม่ได้ตั้ง WEBSITE_URL ใน config.js', true); return; }
     var bg = document.createElement('div'); bg.className = 'lightbox';
-    bg.innerHTML = '<div class="lb-box gal"><div class="gal-h"><b>เลือกรูปจากคลังของเว็บไซต์</b><button type="button" class="btn small" data-lb-close>ปิด</button></div><div class="gal-g">' + WEB_IMAGES.map(function (w) {
+    bg.innerHTML = '<div class="lb-box gal"><div class="gal-h"><b>เลือกรูปจากคลังของเว็บไซต์</b><button type="button" class="btn small" data-lb-close>ปิด</button></div><div id="gal-up"></div><div class="muted xs" style="margin:6px 0">รูปตั้งต้นของเว็บ</div><div class="gal-g">' + WEB_IMAGES.map(function (w) {
       var u = base + '/images/' + w[0] + '.webp';
       return '<button type="button" class="gal-i" data-gal="' + esc(u) + '"><img src="' + esc(u) + '" alt="' + esc(w[1]) + '" loading="lazy"><span>' + esc(w[1]) + '</span></button>';
     }).join('') + '</div></div>';
@@ -1358,6 +1451,12 @@
       if (e.target === bg || e.target.hasAttribute('data-lb-close')) bg.remove();
     });
     document.body.appendChild(bg);
+    api('listSiteImages').then(function (d) {
+      var box = document.getElementById('gal-up'); if (!box || !d || !d.items || !d.items.length) return;
+      box.innerHTML = '<div class="muted xs" style="margin:6px 0">รูปที่อัปโหลดไว้</div><div class="gal-g">' + d.items.map(function (x) {
+        return '<button type="button" class="gal-i" data-gal="' + esc(x.url) + '"><img src="' + esc(x.url) + '" alt="' + esc(x.name) + '" loading="lazy"><span>' + esc(x.name || 'รูปที่อัปโหลด') + '</span></button>';
+      }).join('') + '</div>';
+    }).catch(function () { /* ยังไม่ได้ติดตั้งฟังก์ชันรูป — แสดงเฉพาะรูปตั้งต้น */ });
   }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-img-pick]'); if (b) { e.preventDefault(); pickWebImage(b.getAttribute('data-img-pick')); } });
   function cmsRead(form, def) {
@@ -1370,10 +1469,10 @@
   }
   function viewCms() {
     var tabs = Object.keys(CMS_TABS).map(function (k) { return '<button type="button" data-cms-tab="' + k + '" class="' + (CMSD.tab === k ? 'on' : '') + '">' + CMS_TABS[k].label + '</button>'; }).join('');
-    var load = CMSD.tab === 'messages' ? api('listContactMessages') : api('getSiteContentAdmin');
+    var load = CMSD.tab === 'messages' ? api('listContactMessages') : CMSD.tab === 'images' ? api('listSiteImages') : api('getSiteContentAdmin');
     var shell = '<div class="seg cms-tabs">' + tabs + '</div><div id="cms-body"></div>';
     return load.then(function (d) {
-      if (CMSD.tab === 'messages') CMSD.msgs = Array.isArray(d) ? d : []; else CMSD.data = (d && typeof d === 'object') ? d : {};
+      if (CMSD.tab === 'messages') CMSD.msgs = Array.isArray(d) ? d : []; else if (CMSD.tab === 'images') CMSD.imgs = d || { items: [], total_bytes: 0, quota_bytes: 1 }; else CMSD.data = (d && typeof d === 'object') ? d : {};
       main().innerHTML = shell;
       try { paintCms(); } catch (err) { cmsFail(err); }
     }).catch(function (e) {
@@ -1396,6 +1495,18 @@
         return '<tr><td class="nowrap muted">' + esc(String(m.created_at).replace('T', ' ').slice(0, 16)) + '</td><td><b>' + esc(m.name) + '</b><div class="muted xs">' + esc(m.phone) + (m.company ? ' · ' + esc(m.company) : '') + '</div></td><td>' + esc(m.type) + '</td><td style="max-width:360px;word-break:break-word">' + esc(m.message) + '</td>' +
           '<td><button class="btn small" data-cms-msg="' + esc(m.id) + '" data-st="' + (m.status === 'done' ? 'new' : 'done') + '">' + (m.status === 'done' ? '✓ ติดต่อแล้ว' : 'ทำเครื่องหมายว่าติดต่อแล้ว') + '</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">ยังไม่มีข้อความ</div>') + '</div>';
+    } else if (t === 'images') {
+      var im = CMSD.imgs || { items: [], total_bytes: 0, quota_bytes: 1 }, pct = Math.min(100, Math.round(im.total_bytes / im.quota_bytes * 100)), unusedN = im.items.filter(function (x) { return !x.used; }).length;
+      html = '<div class="card" style="padding:16px"><div class="between" style="flex-wrap:wrap;gap:10px"><div><b>พื้นที่รูปเว็บไซต์</b><div class="muted sm">' + fmtBytes(im.total_bytes) + ' จาก ' + fmtBytes(im.quota_bytes) + ' (' + pct + '%) · ' + im.items.length + ' รูป · ไม่ได้ใช้ ' + unusedN + ' รูป</div></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" data-img-lib-up>+ อัปโหลดรูป</button>' + (unusedN ? '<button class="btn small" data-img-clean>ล้างรูปที่ไม่ได้ใช้ (' + unusedN + ')</button>' : '') + '</div></div>' +
+        '<div class="quota-bar"><i style="width:' + pct + '%" class="' + (pct >= 80 ? 'hot' : '') + '"></i></div>' +
+        '<div class="hint">ย่อรูปให้อัตโนมัติ (WebP ≤1600px) · เมื่อพื้นที่เกิน 80% ระบบลบรูปที่ไม่ได้ใช้และเก่ากว่า 30 วันให้เอง รูปที่ยังใช้อยู่จะไม่ถูกลบ</div>' +
+        '<div class="imgrow" style="margin-top:12px;grid-template-columns:minmax(0,1fr) auto"><input id="lib-drive" type="text" inputmode="url" placeholder="นำเข้าจากลิงก์ Google Drive: https://drive.google.com/file/d/…/view"><button class="btn small" data-img-import>นำเข้า</button></div>' +
+        '<input type="file" id="lib-file" accept="image/*" multiple hidden></div>' +
+        (im.items.length ? '<div class="gal-g" style="margin-top:14px">' + im.items.map(function (x) {
+          return '<div class="gal-i card" style="cursor:default"><img src="' + esc(x.url) + '" alt="' + esc(x.name) + '" loading="lazy" data-zoom="' + esc(x.url) + '"><span><b class="badge ' + (x.used ? 'b-done' : 'b-wait') + '">' + (x.used ? 'ใช้อยู่' : 'ไม่ได้ใช้') + '</b> ' + fmtBytes(x.bytes) + '<br>' + esc(x.name || '') + '</span>' +
+            '<span style="display:flex;gap:6px"><button class="btn small" data-img-copy="' + esc(x.url) + '">คัดลอกลิงก์</button><button class="btn small danger" data-img-del="' + esc(x.id) + '"' + (x.used ? ' disabled title="ยังใช้อยู่ ลบไม่ได้"' : '') + '>ลบ</button></span></div>';
+        }).join('') + '</div>' : '<div class="card empty" style="margin-top:14px">ยังไม่มีรูปที่อัปโหลด กด "+ อัปโหลดรูป"</div>');
     } else if (def.list) {
       var items = cmsItems(t), shown = items.filter(function (x) { return x && x.active !== false && x.active !== 'false'; }).length;
       html = '<div class="card" style="padding:4px 4px 0"><div class="between" style="padding:14px 16px 6px"><div class="muted sm">' + items.length + ' รายการ' + (items.length ? ' · แสดง ' + shown + ' · ซ่อน ' + (items.length - shown) : '') + (items.length ? '' : ' — ยังไม่มีรายการ เว็บไซต์จะแสดงเนื้อหาตั้งต้น') + '</div><button class="btn small primary" data-cms-add>+ เพิ่ม</button></div>' +

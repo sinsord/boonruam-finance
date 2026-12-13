@@ -69,3 +69,5 @@ API ยังใช้รูปแบบเดิม `POST { idToken, action, pa
 - dev กันเสิร์ชเอนจินด้วย `_headers` (X-Robots-Tag: noindex) ผูกตามชื่อโฮสต์ dev จึงไม่กระทบ prod
 
 **อัปเดต:** ติดตั้ง `0003` + `0004` และ Edge Function เวอร์ชันล่าสุดบน Supabase **prod** แล้ว (ระบบจริงบน main/GitHub Pages + Apps Script ยังไม่ถูกตัดมาใช้ prod)
+
+**อัปเดต:** รัน `migrations/0005_site_images.sql` (SQL Editor) และ deploy Edge Function ใหม่ก่อนใช้ปุ่ม "อัปโหลดรูป" / แท็บ "คลังรูป" ใน CMS — ทำทั้ง dev และ prod
