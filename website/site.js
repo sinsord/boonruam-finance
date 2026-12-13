@@ -220,7 +220,21 @@
     if (page === 'home') home(c); else if (page === 'about') aboutPage(c); else if (page === 'services') services(c); else if (page === 'contact') contact(c);
   }
   render(DEFAULTS);
-  if (CFG.API_URL) {
+  // โหมดดูตัวอย่าง (ฝังใน CMS): รับข้อมูลที่ยังไม่บันทึกจากหน้าหลังบ้านผ่าน postMessage แล้ววาดใหม่ — ไม่ดึง/ไม่แคชข้อมูลจริง
+  var PREVIEW = /[?&]preview=1(&|$)/.test(location.search) && window.parent !== window;
+  if (PREVIEW) {
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) e.preventDefault(); });
+    window.addEventListener('message', function (e) {
+      if (e.source !== window.parent) return;
+      var m = e.data || {};
+      if (m.type !== 'bk-preview') return;
+      if (document.body.getAttribute('data-page') === 'contact') { var f = $('cform'); if (f) f.parentNode.replaceChild(f.cloneNode(true), f); }
+      render(merge(DEFAULTS, m.data || {}));
+      var a = m.anchor && document.getElementById(String(m.anchor));
+      if (a) a.scrollIntoView({ block: 'start' });
+    });
+    try { window.parent.postMessage({ type: 'bk-ready' }, '*'); } catch (x) { /* ไม่ได้ฝัง */ }
+  } else if (CFG.API_URL) {
     // แคชเนื้อหา 5 นาทีในเบราว์เซอร์ — ลดจำนวนครั้งที่เรียก Edge Function (โควต้าฟรีนับตามจำนวนครั้ง)
     var CK = 'bk_site_v1', TTL = 5 * 60 * 1000;
     function apply(data) {

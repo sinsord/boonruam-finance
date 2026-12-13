@@ -265,7 +265,8 @@
   }
   function renderShell() {
     var nav = menuItems().map(function (m) {
-      return '<button class="nav-item" data-nav="' + m.id + '">' + icon(m.id) + '<span class="lg">' + esc(m.label) + '</span><span class="sm-l">' + esc(m.short || m.label) + '</span></button>';
+      return '<button class="nav-item" data-nav="' + m.id + '">' + icon(m.id) + '<span class="lg">' + esc(m.label) + '</span><span class="sm-l">' + esc(m.short || m.label) + '</span></button>' +
+        (m.id === 'cms' ? '<div class="nav-sub" id="nav-sub-cms">' + CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '">' + esc(p.label) + '</button>'; }).join('') + '</div>' : '');
     }).join('');
     $app.innerHTML =
       '<div class="shell"><nav class="sidebar">' +
@@ -283,6 +284,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (b) {
       b.classList.toggle('active', b.getAttribute('data-nav') === (view === 'project' ? 'projects' : view));
     });
+    syncCmsNav();
     var main = document.getElementById('main');
     main.onclick = null;
     main.innerHTML = '<div class="empty"><div class="spinner" style="margin:0 auto"></div></div>';
@@ -1305,19 +1307,32 @@
 
   // ---------- เว็บไซต์ (CMS) ----------
   var CMS_TABS = {
-    banners: { label: 'แบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กเหนือหัวข้อ (ไม่บังคับ)', 'text', 'ข้อความสั้น ๆ ในกรอบเม็ดยาเล็ก ๆ ที่อยู่เหนือหัวข้อใหญ่ของแบนเนอร์หน้าแรกของเว็บไซต์ เช่น “งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ” ใช้บอกหมวดงานแบบสั้น ๆ ถ้าไม่ต้องการ เว้นว่างไว้ ป้ายจะไม่แสดง', 'เช่น งานโลหะ · สเตนเลส'], ['subtitle', 'คำอธิบาย', 'textarea'], ['image_url', 'รูปที่ 1 (รูปหลัก)', 'image'], ['image_url2', 'รูปที่ 2 (ไม่บังคับ)', 'image'], ['image_url3', 'รูปที่ 3 (ไม่บังคับ)', 'image'], ['image_url4', 'รูปที่ 4 (ไม่บังคับ)', 'image'], ['image_url5', 'รูปที่ 5 (ไม่บังคับ)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    services: { label: 'บริการ', list: true, title: 'title', sub: 'chips', fields: [['title', 'ชื่อบริการ', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['chips', 'จุดเด่น (คั่นด้วยจุลภาค)', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    about: { label: 'เกี่ยวกับเรา', fields: [['title', 'หัวข้อหน้า (เช่น เกี่ยวกับบุญรวมการช่าง)', 'text'], ['text', 'ข้อความแนะนำสั้น ๆ ใต้หัวข้อ', 'textarea'], ['story', 'เรื่องราว/ประวัติบริษัท (เว้นบรรทัดว่างเพื่อแยกย่อหน้า)', 'textarea', '', '', 8], ['image_url', 'รูปประกอบหน้าเกี่ยวกับเรา', 'image']] },
-    timeline: { label: 'ประวัติ/ไทม์ไลน์', list: true, title: 'title', sub: 'year', fields: [['year', 'ปี / ช่วงเวลา (เช่น 2560)', 'text'], ['title', 'หัวข้อเหตุการณ์', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    posts: { label: 'ผลงาน/บทความ', list: true, title: 'title', sub: 'category', fields: [['title', 'ชื่อผลงาน/บทความ', 'text'], ['category', 'หมวด', 'text'], ['year', 'ปี', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['body', 'เนื้อหา', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    faq: { label: 'คำถามที่พบบ่อย', list: true, title: 'q', sub: 'a', fields: [['q', 'คำถาม', 'text'], ['a', 'คำตอบ', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    socials: { label: 'โซเชียล/ลิงก์', list: true, title: 'title', sub: 'platform', fields: [['platform', 'ประเภท', 'select', [['line', 'LINE'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X (Twitter)'], ['phone', 'โทรศัพท์'], ['email', 'อีเมล'], ['website', 'เว็บไซต์/อื่น ๆ']]], ['title', 'ข้อความใต้ไอคอน (เช่น LINE Official)', 'text'], ['url', 'ลิงก์ (https://… หรือ tel:0812345678 หรือ mailto:ชื่อ@อีเมล)', 'text'], ['icon_url', 'รูปโลโก้/ไอคอนของตัวเอง (ไม่บังคับ — ถ้าไม่ใส่ ระบบใช้ไอคอนมาตรฐานของประเภทที่เลือก)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    contact: { label: 'ข้อมูลติดต่อ', fields: [['address', 'ที่อยู่', 'textarea'], ['phone', 'โทรศัพท์', 'text'], ['line', 'LINE ID', 'text'], ['email', 'อีเมล', 'text'], ['hours', 'เวลาทำการ', 'text'], ['map_embed_url', 'ลิงก์ฝังแผนที่ (Google Maps Embed https://)', 'url']] },
-    seo: { label: 'SEO', fields: [['title', 'ชื่อหน้า (title)', 'text'], ['description', 'คำอธิบาย (description)', 'textarea'], ['keywords', 'คำค้น (keywords)', 'text']] },
-    images: { label: 'คลังรูป' },
-    messages: { label: 'ข้อความจากลูกค้า' }
+    banners: { label: 'แบนเนอร์', desc: 'ภาพและข้อความใหญ่ด้านบนสุดของหน้าแรก เลื่อนเป็นสไลด์ได้หลายแบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กเหนือหัวข้อ (ไม่บังคับ)', 'text', 'ข้อความสั้น ๆ ในกรอบเม็ดยาเล็ก ๆ ที่อยู่เหนือหัวข้อใหญ่ของแบนเนอร์หน้าแรกของเว็บไซต์ เช่น “งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ” ใช้บอกหมวดงานแบบสั้น ๆ ถ้าไม่ต้องการ เว้นว่างไว้ ป้ายจะไม่แสดง', 'เช่น งานโลหะ · สเตนเลส'], ['subtitle', 'คำอธิบาย', 'textarea'], ['image_url', 'รูปที่ 1 (รูปหลัก)', 'image'], ['image_url2', 'รูปที่ 2 (ไม่บังคับ)', 'image'], ['image_url3', 'รูปที่ 3 (ไม่บังคับ)', 'image'], ['image_url4', 'รูปที่ 4 (ไม่บังคับ)', 'image'], ['image_url5', 'รูปที่ 5 (ไม่บังคับ)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    services: { label: 'รายการบริการ', desc: 'แสดงเป็นการ์ดในหน้าแรก (3 รายการแรก) และเป็นรายละเอียดเต็มในหน้าบริการ/เกี่ยวกับเรา', list: true, title: 'title', sub: 'chips', fields: [['title', 'ชื่อบริการ', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['chips', 'จุดเด่น (คั่นด้วยจุลภาค)', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    about: { label: 'ข้อความและเรื่องราวบริษัท', desc: 'หัวข้อ ข้อความแนะนำ เรื่องราว และรูปประกอบของหน้าเกี่ยวกับเรา', fields: [['title', 'หัวข้อหน้า (เช่น เกี่ยวกับบุญรวมการช่าง)', 'text'], ['text', 'ข้อความแนะนำสั้น ๆ ใต้หัวข้อ', 'textarea'], ['story', 'เรื่องราว/ประวัติบริษัท (เว้นบรรทัดว่างเพื่อแยกย่อหน้า)', 'textarea', '', '', 8], ['image_url', 'รูปประกอบหน้าเกี่ยวกับเรา', 'image']] },
+    timeline: { label: 'ประวัติ/ไทม์ไลน์', desc: 'เหตุการณ์สำคัญของบริษัทเรียงตามลำดับ (ถ้าไม่มี ส่วนนี้จะไม่แสดงบนเว็บ)', list: true, title: 'title', sub: 'year', fields: [['year', 'ปี / ช่วงเวลา (เช่น 2560)', 'text'], ['title', 'หัวข้อเหตุการณ์', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    posts: { label: 'ผลงาน/บทความ', desc: 'ตัวอย่างงานที่แสดงเป็นการ์ดในหน้าแรก', list: true, title: 'title', sub: 'category', fields: [['title', 'ชื่อผลงาน/บทความ', 'text'], ['category', 'หมวด', 'text'], ['year', 'ปี', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['body', 'เนื้อหา', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    faq: { label: 'คำถามที่พบบ่อย', desc: 'คำถาม-คำตอบท้ายหน้าแรก (ส่งให้ Google เป็น FAQ ด้วย)', list: true, title: 'q', sub: 'a', fields: [['q', 'คำถาม', 'text'], ['a', 'คำตอบ', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    socials: { label: 'โซเชียล/ลิงก์ติดต่อ', desc: 'ไอคอนท้ายหน้าแรกและหน้าเกี่ยวกับเรา แทนปุ่มขอใบเสนอราคา (ถ้าไม่ใส่ จะสร้างจากข้อมูลติดต่อให้)', list: true, title: 'title', sub: 'platform', fields: [['platform', 'ประเภท', 'select', [['line', 'LINE'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X (Twitter)'], ['phone', 'โทรศัพท์'], ['email', 'อีเมล'], ['website', 'เว็บไซต์/อื่น ๆ']]], ['title', 'ข้อความใต้ไอคอน (เช่น LINE Official)', 'text'], ['url', 'ลิงก์ (https://… หรือ tel:0812345678 หรือ mailto:ชื่อ@อีเมล)', 'text'], ['icon_url', 'รูปโลโก้/ไอคอนของตัวเอง (ไม่บังคับ — ถ้าไม่ใส่ ระบบใช้ไอคอนมาตรฐานของประเภทที่เลือก)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    contact: { label: 'ข้อมูลติดต่อ', desc: 'ที่อยู่ เบอร์ LINE อีเมล เวลาทำการ และแผนที่ ใช้ในหน้าติดต่อและท้ายทุกหน้า', fields: [['address', 'ที่อยู่', 'textarea'], ['phone', 'โทรศัพท์', 'text'], ['line', 'LINE ID', 'text'], ['email', 'อีเมล', 'text'], ['hours', 'เวลาทำการ', 'text'], ['map_embed_url', 'ลิงก์ฝังแผนที่ (Google Maps Embed https://)', 'url']] },
+    seo: { label: 'SEO (ชื่อและคำอธิบายบน Google)', desc: 'ข้อความที่แสดงตอนค้นเจอเว็บบน Google และตอนแชร์ลิงก์', fields: [['title', 'ชื่อหน้า (title)', 'text'], ['description', 'คำอธิบาย (description)', 'textarea'], ['keywords', 'คำค้น (keywords)', 'text']] },
+    process: { label: 'ขั้นตอนการทำงาน', desc: 'ขั้นตอนตั้งแต่สำรวจหน้างานถึงส่งมอบ แสดงในหน้าบริการ (ถ้าลบหมด เว็บจะกลับไปใช้ขั้นตอนตั้งต้น)', list: true, title: 't', sub: 'd', fields: [['t', 'ชื่อขั้นตอน', 'text'], ['d', 'รายละเอียดสั้น ๆ', 'textarea']] },
+    stats: { label: 'ตัวเลขสถิติ', desc: 'ตัวเลขสรุปใต้แบนเนอร์ ใส่เฉพาะตัวเลขจริงที่ยืนยันได้ ถ้าไม่ใส่ จะไม่แสดงบนเว็บ', list: true, title: 'n', sub: 'l', fields: [['n', 'ตัวเลข (เช่น 25 หรือ 120+)', 'text'], ['l', 'คำอธิบาย (เช่น ปีประสบการณ์)', 'text']] },
+    images: { label: 'คลังรูป', desc: 'รูปทั้งหมดที่อัปโหลด พร้อมพื้นที่ที่ใช้และรูปที่ไม่ได้ใช้' },
+    messages: { label: 'ข้อความจากลูกค้า', desc: 'ข้อความที่ลูกค้าส่งจากแบบฟอร์มในหน้าติดต่อ' }
   };
-  var CMSD = { tab: 'banners', data: null, msgs: null, imgs: null };
+  var CMS_PAGES = [
+    { id: 'home', label: 'หน้าแรก', file: 'index.html', sections: [
+      { key: 'banners', anchor: 'hero' }, { key: 'stats', anchor: 'hero' },
+      { link: 'services', title: 'การ์ดบริการ', desc: 'หน้าแรกแสดง 3 บริการแรกจากหน้า "บริการ" (แก้ที่หน้าบริการ)', anchor: 'svc' },
+      { key: 'posts', anchor: 'works-anchor' }, { key: 'faq', anchor: 'faq-anchor' },
+      { link: 'global', title: 'ปุ่มโซเชียลท้ายหน้า', desc: 'แก้ที่ "ทั้งเว็บไซต์ › โซเชียล/ลิงก์ติดต่อ"', anchor: 'socials' }] },
+    { id: 'services', label: 'บริการ', file: 'services.html', sections: [{ key: 'services', anchor: 'svc-blocks' }, { key: 'process', anchor: 'steps' }] },
+    { id: 'about', label: 'เกี่ยวกับเรา', file: 'about.html', sections: [{ key: 'about', anchor: 'about-intro' }, { key: 'timeline', anchor: 'about-timeline-wrap' }] },
+    { id: 'contact', label: 'ติดต่อ', file: 'contact.html', sections: [{ key: 'contact', anchor: 'info' }, { key: 'messages' }] },
+    { id: 'global', label: 'ทั้งเว็บไซต์', file: 'index.html', sections: [{ key: 'socials', anchor: 'socials' }, { key: 'seo', seo: true }, { key: 'images' }] }
+  ];
+  var CMSD = { page: 'home', data: null, msgs: null, imgs: null };
   // แท็บรายการ = array, แท็บฟอร์ม (ติดต่อ/SEO) = object — กันชนิดข้อมูลไม่ตรงทำให้ .slice พัง
   function cmsItems(k) { var v = CMSD.data && CMSD.data[k]; return Array.isArray(v) ? v.slice() : []; }
   function cmsObj(k) { var v = CMSD.data && CMSD.data[k]; return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
@@ -1467,91 +1482,183 @@
   function cmsSave(key, value) {
     return api('saveSiteContent', { key: key, value: value }).then(function () { if (!CMSD.data) CMSD.data = {}; CMSD.data[key] = value; toast('บันทึกแล้ว'); });
   }
+  function cmsPage() { return CMS_PAGES.filter(function (p) { return p.id === CMSD.page; })[0] || CMS_PAGES[0]; }
+  function cmsPageSeg() { return '<div class="seg cms-tabs cms-pages-m">' + CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '" class="' + (CMSD.page === p.id ? 'on' : '') + '">' + p.label + '</button>'; }).join('') + '</div>'; }
+  function syncCmsNav() {
+    var sub = document.getElementById('nav-sub-cms'); if (!sub) return;
+    sub.classList.toggle('open', S.view === 'cms');
+    Array.prototype.forEach.call(sub.querySelectorAll('[data-cms-page]'), function (b) { b.classList.toggle('on', b.getAttribute('data-cms-page') === CMSD.page); });
+  }
   function viewCms() {
-    var tabs = Object.keys(CMS_TABS).map(function (k) { return '<button type="button" data-cms-tab="' + k + '" class="' + (CMSD.tab === k ? 'on' : '') + '">' + CMS_TABS[k].label + '</button>'; }).join('');
-    var load = CMSD.tab === 'messages' ? api('listContactMessages') : CMSD.tab === 'images' ? api('listSiteImages') : api('getSiteContentAdmin');
-    var shell = '<div class="seg cms-tabs">' + tabs + '</div><div id="cms-body"></div>';
-    return load.then(function (d) {
-      if (CMSD.tab === 'messages') CMSD.msgs = Array.isArray(d) ? d : []; else if (CMSD.tab === 'images') CMSD.imgs = d || { items: [], total_bytes: 0, quota_bytes: 1 }; else CMSD.data = (d && typeof d === 'object') ? d : {};
-      main().innerHTML = shell;
-      try { paintCms(); } catch (err) { cmsFail(err); }
+    var pg = cmsPage(), keys = pg.sections.map(function (x) { return x.key; });
+    var jobs = [api('getSiteContentAdmin')];
+    jobs.push(keys.indexOf('messages') >= 0 ? api('listContactMessages') : Promise.resolve(null));
+    jobs.push(keys.indexOf('images') >= 0 ? api('listSiteImages') : Promise.resolve(null));
+    syncCmsNav();
+    return Promise.all(jobs).then(function (r) {
+      CMSD.data = (r[0] && typeof r[0] === 'object') ? r[0] : {};
+      if (r[1]) CMSD.msgs = Array.isArray(r[1]) ? r[1] : [];
+      if (r[2]) CMSD.imgs = r[2];
+      paintCms();
     }).catch(function (e) {
       if (/unknown|ไม่รู้จัก|action/i.test(e && e.message || '')) { main().innerHTML = '<div class="card">' + backendHint('เว็บไซต์ (CMS)').replace('backend/ProjectExt.gs', 'backend/WebsiteExt.gs') + '</div>'; return; }
-      // โหลดแท็บนี้ไม่สำเร็จ: คงแถบแท็บไว้ให้สลับแท็บอื่นได้ และแจ้งผู้ใช้
-      main().innerHTML = shell;
+      main().innerHTML = cmsPageSeg() + '<div id="cms-body"></div>';
       cmsFail(e);
     });
   }
   function cmsFail(e) {
     var el = document.getElementById('cms-body');
-    if (el) el.innerHTML = '<div class="card"><div class="empty">โหลดแท็บนี้ไม่สำเร็จ<div class="muted xs" style="margin-top:6px">' + esc((e && e.message) || '') + '</div><button class="btn small" style="margin-top:10px" data-cms-tab="' + esc(CMSD.tab) + '">ลองใหม่</button></div></div>';
+    if (el) el.innerHTML = '<div class="card"><div class="empty">โหลดหน้านี้ไม่สำเร็จ<div class="muted xs" style="margin-top:6px">' + esc((e && e.message) || '') + '</div><button class="btn small" style="margin-top:10px" data-cms-page="' + esc(CMSD.page) + '">ลองใหม่</button></div></div>';
     handleErr(e);
   }
-  function paintCms() {
-    var t = CMSD.tab, def = CMS_TABS[t], el = document.getElementById('cms-body'), html = '';
-    if (t === 'messages') {
+  function onOf(x) { return x && x.active !== false && x.active !== 'false'; }
+  function secHead(key, sec, extra) {
+    var def = CMS_TABS[key] || { label: sec.title, desc: sec.desc };
+    return '<div class="between top sec-h"><div><h3>' + esc(def.label || sec.title) + '</h3><p class="muted sm">' + esc(def.desc || sec.desc || '') + '</p></div><div class="sec-act">' + (sec.anchor || sec.seo ? '<button type="button" class="btn small" data-cms-prev="' + esc(key) + '">👁 ดูตัวอย่าง</button>' : '') + (extra || '') + '</div></div>';
+  }
+  function secBody(key) {
+    var def = CMS_TABS[key];
+    if (key === 'messages') {
       var ms = CMSD.msgs || [];
-      html = '<div class="card" style="padding:4px 4px 0">' + (ms.length ? '<div class="table-wrap"><table class="dt"><thead><tr><th>เวลา</th><th>ผู้ติดต่อ</th><th>งานที่สนใจ</th><th>ข้อความ</th><th></th></tr></thead><tbody>' + ms.map(function (m) {
+      return ms.length ? '<div class="table-wrap"><table class="dt"><thead><tr><th>เวลา</th><th>ผู้ติดต่อ</th><th>งานที่สนใจ</th><th>ข้อความ</th><th></th></tr></thead><tbody>' + ms.map(function (m) {
         return '<tr><td class="nowrap muted">' + esc(String(m.created_at).replace('T', ' ').slice(0, 16)) + '</td><td><b>' + esc(m.name) + '</b><div class="muted xs">' + esc(m.phone) + (m.company ? ' · ' + esc(m.company) : '') + '</div></td><td>' + esc(m.type) + '</td><td style="max-width:360px;word-break:break-word">' + esc(m.message) + '</td>' +
           '<td><button class="btn small" data-cms-msg="' + esc(m.id) + '" data-st="' + (m.status === 'done' ? 'new' : 'done') + '">' + (m.status === 'done' ? '✓ ติดต่อแล้ว' : 'ทำเครื่องหมายว่าติดต่อแล้ว') + '</button></td></tr>';
-      }).join('') + '</tbody></table></div>' : '<div class="empty">ยังไม่มีข้อความ</div>') + '</div>';
-    } else if (t === 'images') {
+      }).join('') + '</tbody></table></div>' : '<div class="empty">ยังไม่มีข้อความ</div>';
+    }
+    if (key === 'images') {
       var im = CMSD.imgs || { items: [], total_bytes: 0, quota_bytes: 1 }, pct = Math.min(100, Math.round(im.total_bytes / im.quota_bytes * 100)), unusedN = im.items.filter(function (x) { return !x.used; }).length;
-      html = '<div class="card" style="padding:16px"><div class="between" style="flex-wrap:wrap;gap:10px"><div><b>พื้นที่รูปเว็บไซต์</b><div class="muted sm">' + fmtBytes(im.total_bytes) + ' จาก ' + fmtBytes(im.quota_bytes) + ' (' + pct + '%) · ' + im.items.length + ' รูป · ไม่ได้ใช้ ' + unusedN + ' รูป</div></div>' +
+      return '<div style="padding:0 16px 16px"><div class="between" style="flex-wrap:wrap;gap:10px"><div class="muted sm">' + fmtBytes(im.total_bytes) + ' จาก ' + fmtBytes(im.quota_bytes) + ' (' + pct + '%) · ' + im.items.length + ' รูป · ไม่ได้ใช้ ' + unusedN + ' รูป</div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" data-img-lib-up>+ อัปโหลดรูป</button>' + (unusedN ? '<button class="btn small" data-img-clean>ล้างรูปที่ไม่ได้ใช้ (' + unusedN + ')</button>' : '') + '</div></div>' +
         '<div class="quota-bar"><i style="width:' + pct + '%" class="' + (pct >= 80 ? 'hot' : '') + '"></i></div>' +
         '<div class="hint">ย่อรูปให้อัตโนมัติ (WebP ≤1600px) · เมื่อพื้นที่เกิน 80% ระบบลบรูปที่ไม่ได้ใช้และเก่ากว่า 30 วันให้เอง รูปที่ยังใช้อยู่จะไม่ถูกลบ</div>' +
         '<div class="imgrow" style="margin-top:12px;grid-template-columns:minmax(0,1fr) auto"><input id="lib-drive" type="text" inputmode="url" placeholder="นำเข้าจากลิงก์ Google Drive: https://drive.google.com/file/d/…/view"><button class="btn small" data-img-import>นำเข้า</button></div>' +
-        '<input type="file" id="lib-file" accept="image/*" multiple hidden></div>' +
+        '<input type="file" id="lib-file" accept="image/*" multiple hidden>' +
         (im.items.length ? '<div class="gal-g" style="margin-top:14px">' + im.items.map(function (x) {
           return '<div class="gal-i card" style="cursor:default"><img src="' + esc(x.url) + '" alt="' + esc(x.name) + '" loading="lazy" data-zoom="' + esc(x.url) + '"><span><b class="badge ' + (x.used ? 'b-done' : 'b-wait') + '">' + (x.used ? 'ใช้อยู่' : 'ไม่ได้ใช้') + '</b> ' + fmtBytes(x.bytes) + '<br>' + esc(x.name || '') + '</span>' +
             '<span style="display:flex;gap:6px"><button class="btn small" data-img-copy="' + esc(x.url) + '">คัดลอกลิงก์</button><button class="btn small danger" data-img-del="' + esc(x.id) + '"' + (x.used ? ' disabled title="ยังใช้อยู่ ลบไม่ได้"' : '') + '>ลบ</button></span></div>';
-        }).join('') + '</div>' : '<div class="card empty" style="margin-top:14px">ยังไม่มีรูปที่อัปโหลด กด "+ อัปโหลดรูป"</div>');
-    } else if (def.list) {
-      var items = cmsItems(t), shown = items.filter(function (x) { return x && x.active !== false && x.active !== 'false'; }).length;
-      html = '<div class="card" style="padding:4px 4px 0"><div class="between" style="padding:14px 16px 6px"><div class="muted sm">' + items.length + ' รายการ' + (items.length ? ' · แสดง ' + shown + ' · ซ่อน ' + (items.length - shown) : '') + (items.length ? '' : ' — ยังไม่มีรายการ เว็บไซต์จะแสดงเนื้อหาตั้งต้น') + '</div><button class="btn small primary" data-cms-add>+ เพิ่ม</button></div>' +
-        (items.length ? '<div class="table-wrap"><table class="dt"><tbody>' + items.map(function (it, i) {
-          var on = it.active !== false && it.active !== 'false';
-          return '<tr><td><b>' + esc(String(it[def.title] || '(ไม่มีชื่อ)').split('\n')[0]) + '</b><div class="muted xs">' + esc(it[def.sub] || '') + '</div></td><td><span class="badge ' + (on ? 'b-done' : 'b-wait') + '">' + (on ? 'แสดง' : 'ซ่อน') + '</span></td>' +
-            '<td class="right nowrap"><button class="icon-btn" aria-label="เลื่อนขึ้น" data-cms-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="icon-btn" aria-label="แก้ไข" data-cms-edit="' + i + '">✎</button><button class="icon-btn danger" aria-label="ลบ" data-cms-del="' + i + '">🗑</button></td></tr>';
-        }).join('') + '</tbody></table></div>' : '') + '</div>';
-    } else {
-      var obj = cmsObj(t);
-      html = '<form class="card" id="cms-form"><div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, obj[f[0]]); }).join('') + '</div><div class="modal-foot"><button type="submit" class="btn primary">บันทึก</button></div></form>';
+        }).join('') + '</div>' : '<div class="empty" style="margin-top:14px">ยังไม่มีรูปที่อัปโหลด กด "+ อัปโหลดรูป"</div>') + '</div>';
     }
-    el.innerHTML = html;
-    var form = document.getElementById('cms-form');
-    if (form) form.addEventListener('submit', function (e) { e.preventDefault(); var o = cmsRead(form, def), er = cmsValidate(t, o); if (er) return toast(er, true); cmsSave(t, o).catch(handleErr); });
+    if (def.list) {
+      var items = cmsItems(key), shown = items.filter(onOf).length;
+      return '<div class="muted sm" style="padding:0 16px 6px">' + items.length + ' รายการ' + (items.length ? ' · แสดง ' + shown + ' · ซ่อน ' + (items.length - shown) : ' — ยังไม่มีรายการ เว็บไซต์จะแสดงเนื้อหาตั้งต้น (ถ้ามี)') + '</div>' +
+        (items.length ? '<div class="table-wrap"><table class="dt"><tbody>' + items.map(function (it, i) {
+          var on = onOf(it);
+          return '<tr><td><b>' + esc(String((it && it[def.title]) || '(ไม่มีชื่อ)').split('\n')[0]) + '</b><div class="muted xs">' + esc((it && it[def.sub]) || '').slice(0, 90) + '</div></td><td><button type="button" class="badge ' + (on ? 'b-done' : 'b-wait') + '" data-cms-toggle="' + i + '" title="กดเพื่อ' + (on ? 'ซ่อน' : 'แสดง') + '">' + (on ? 'แสดง' : 'ซ่อน') + '</button></td>' +
+            '<td class="right nowrap"><button class="icon-btn" aria-label="เลื่อนขึ้น" data-cms-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="icon-btn" aria-label="เลื่อนลง" data-cms-down="' + i + '"' + (i === items.length - 1 ? ' disabled' : '') + '>↓</button><button class="icon-btn" aria-label="แก้ไข" data-cms-edit="' + i + '">✎</button><button class="icon-btn danger" aria-label="ลบ" data-cms-del="' + i + '">🗑</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '');
+    }
+    var obj = cmsObj(key);
+    return '<form id="cms-form-' + key + '" data-cms-form="' + key + '" style="padding:0 16px 16px"><div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, obj[f[0]]); }).join('') + '</div><div class="modal-foot"><button type="submit" class="btn primary">บันทึก</button></div></form>';
   }
-  function cmsEdit(idx) {
-    var t = CMSD.tab, def = CMS_TABS[t], items = cmsItems(t), it = idx >= 0 ? (items[idx] || {}) : { active: true };
-    modal(idx >= 0 ? 'แก้ไข' + def.label : 'เพิ่ม' + def.label, '<div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, it[f[0]]); }).join('') + '</div>', function (form) {
-      var o = cmsRead(form, def);
-      if (!String(o[def.title] || '').trim()) { toast('กรุณากรอกชื่อ', true); return false; }
-      if (t === 'socials' && !/^(https:\/\/|http:\/\/|tel:|mailto:)/i.test(o.url || '')) { toast('ลิงก์ต้องขึ้นต้นด้วย https:// , tel: หรือ mailto:', true); return false; }
-      o.id = it.id || ('i' + Date.now().toString(36));
-      if (idx >= 0) items[idx] = Object.assign({}, it, o); else items.push(o);
-      return cmsSave(t, items).then(paintCms);
+  function paintCms() {
+    var pg = cmsPage(), html = cmsPageSeg() + '<div class="between pg-h"><div><h2 class="pg-t">หน้า' + esc(pg.label) + '</h2><p class="muted sm">แต่ละกล่องคือหนึ่งส่วน (section) บนหน้าเว็บ เรียงตามที่ลูกค้าเห็นจากบนลงล่าง</p></div>' + (pg.file ? '<button type="button" class="btn" data-cms-prev-page>👁 ดูตัวอย่างทั้งหน้า</button>' : '') + '</div>';
+    pg.sections.forEach(function (sec, n) {
+      var key = sec.key, def = key ? CMS_TABS[key] : null;
+      html += '<section class="card sec-card" id="sec-' + esc(key || ('l' + n)) + '">';
+      if (sec.link) {
+        html += secHead(null, sec) + '<div style="padding:0 16px 16px"><button type="button" class="btn small" data-cms-goto="' + esc(sec.link) + '">ไปแก้ไข →</button></div>';
+      } else {
+        html += secHead(key, sec, def && def.list ? '<button type="button" class="btn small primary" data-cms-add="' + esc(key) + '">+ เพิ่ม</button>' : '') + '<div data-sec="' + esc(key) + '">' + secBody(key) + '</div>';
+      }
+      html += '</section>';
+    });
+    main().innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('form[data-cms-form]'), function (form) {
+      var key = form.getAttribute('data-cms-form'), def = CMS_TABS[key];
+      form.addEventListener('submit', function (e) { e.preventDefault(); var o = cmsRead(form, def), er = cmsValidate(key, o); if (er) return toast(er, true); cmsSave(key, o).catch(handleErr); });
+      if (key === 'about' || key === 'contact' || key === 'seo') {
+        var foot = form.querySelector('.modal-foot');
+        if (foot) foot.insertAdjacentHTML('afterbegin', '<button type="button" class="btn" data-cms-prev="' + key + '">👁 ดูตัวอย่างตามที่กรอก</button>');
+      }
     });
   }
+  function cmsEdit(key, idx) {
+    var def = CMS_TABS[key], items = cmsItems(key), it = idx >= 0 ? (items[idx] || {}) : { active: true };
+    var m = modal(idx >= 0 ? 'แก้ไข: ' + def.label : 'เพิ่ม: ' + def.label, '<div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, it[f[0]]); }).join('') + '</div><div class="pv-line"><button type="button" class="btn small" data-cms-draft>👁 ดูตัวอย่างตามที่กรอก</button></div>', function (form) {
+      var o = cmsRead(form, def);
+      if (!String(o[def.title] || '').trim()) { toast('กรุณากรอกชื่อ', true); return false; }
+      if (key === 'socials' && !/^(https:\/\/|http:\/\/|tel:|mailto:)/i.test(o.url || '')) { toast('ลิงก์ต้องขึ้นต้นด้วย https:// , tel: หรือ mailto:', true); return false; }
+      o.id = it.id || ('i' + Date.now().toString(36));
+      if (idx >= 0) items[idx] = Object.assign({}, it, o); else items.push(o);
+      return cmsSave(key, items).then(paintCms);
+    });
+    m.el.setAttribute('data-edit-key', key); m.el.setAttribute('data-edit-idx', String(idx));
+  }
+  function cmsSection(key) { var out = null; CMS_PAGES.forEach(function (p) { p.sections.forEach(function (x) { if (x.key === key && !out) out = { page: p, sec: x }; }); }); return out; }
+  // ---------- ดูตัวอย่าง: ฝังหน้าเว็บจริง (โหมด preview) แล้วส่งข้อมูลที่ยังไม่บันทึกเข้าไปวาด ----------
+  function openPreview(file, anchor, draft) {
+    var base = String((window.APP_CONFIG && window.APP_CONFIG.WEBSITE_URL) || '').replace(/\/$/, '');
+    if (!base) return toast('ยังไม่ได้ตั้ง WEBSITE_URL ใน config.js', true);
+    var origin = new URL(base).origin, data = Object.assign({}, CMSD.data || {}, draft || {});
+    var bg = document.createElement('div'); bg.className = 'lightbox pv';
+    bg.innerHTML = '<div class="pv-box"><div class="pv-bar"><b>ตัวอย่างหน้าเว็บ <span class="muted xs">(ยังไม่เผยแพร่จนกว่าจะกดบันทึก)</span></b><div style="display:flex;gap:6px"><button type="button" class="btn small on" data-pv-w="100%">คอม</button><button type="button" class="btn small" data-pv-w="390px">มือถือ</button><button type="button" class="btn small" data-lb-close>ปิด</button></div></div>' +
+      '<div class="pv-stage"><iframe class="pv-frame" title="ตัวอย่างหน้าเว็บ" src="' + esc(base + '/' + file + '?preview=1') + '"></iframe></div></div>';
+    var fr = bg.querySelector('iframe');
+    function send() { try { fr.contentWindow.postMessage({ type: 'bk-preview', data: data, anchor: anchor || '' }, origin); } catch (x) { /* ignore */ } }
+    function onMsg(e) { if (e.source === fr.contentWindow && e.data && e.data.type === 'bk-ready') send(); }
+    window.addEventListener('message', onMsg);
+    fr.addEventListener('load', function () { setTimeout(send, 150); });
+    bg.addEventListener('click', function (e) {
+      var w = e.target.closest && e.target.closest('[data-pv-w]');
+      if (w) { fr.style.width = w.getAttribute('data-pv-w'); Array.prototype.forEach.call(bg.querySelectorAll('[data-pv-w]'), function (b) { b.classList.toggle('on', b === w); }); return; }
+      if (e.target === bg || (e.target.hasAttribute && e.target.hasAttribute('data-lb-close'))) { window.removeEventListener('message', onMsg); bg.remove(); }
+    });
+    document.body.appendChild(bg);
+  }
+  function seoPreview(o) {
+    var t = (o.title || '').trim() || '(ยังไม่ได้ใส่ชื่อหน้า)', d = (o.description || '').trim() || '(ยังไม่ได้ใส่คำอธิบาย)';
+    var base = String((window.APP_CONFIG && window.APP_CONFIG.WEBSITE_URL) || 'https://boonruam-web.pages.dev').replace(/\/$/, '');
+    modal('ตัวอย่างผลค้นหาบน Google', '<div class="serp"><div class="serp-u">' + esc(base) + '</div><div class="serp-t">' + esc(t.slice(0, 60)) + '</div><div class="serp-d">' + esc(d.slice(0, 160)) + '</div></div>' +
+      '<p class="muted xs" style="margin-top:10px">Google แสดงชื่อได้ประมาณ 60 ตัวอักษร และคำอธิบายประมาณ 160 ตัวอักษร (ตอนนี้ ' + t.length + ' / ' + d.length + ')</p>', null);
+  }
+  function draftFor(key) {
+    var def = CMS_TABS[key], form = document.getElementById('cms-form-' + key);
+    if (form && !def.list) return cmsRead(form, def);
+    return null;
+  }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-cms-tab],[data-cms-add],[data-cms-edit],[data-cms-del],[data-cms-up],[data-cms-msg]');
-    if (!t || S.view !== 'cms') return;
-    var tab = CMSD.tab, items = cmsItems(tab);
-    if (t.hasAttribute('data-cms-tab')) { CMSD.tab = t.getAttribute('data-cms-tab'); return go('cms'); }
-    if (t.hasAttribute('data-cms-add')) return cmsEdit(-1);
-    if (t.hasAttribute('data-cms-edit')) return cmsEdit(Number(t.getAttribute('data-cms-edit')));
+    var t = e.target.closest('[data-cms-page],[data-cms-add],[data-cms-edit],[data-cms-del],[data-cms-up],[data-cms-down],[data-cms-toggle],[data-cms-msg],[data-cms-prev],[data-cms-prev-page],[data-cms-draft],[data-cms-goto]');
+    if (!t) return;
+    if (t.hasAttribute('data-cms-page')) { e.preventDefault(); CMSD.page = t.getAttribute('data-cms-page'); if (S.view !== 'cms') return go('cms'); return go('cms'); }
+    if (S.view !== 'cms') return;
+    var sec = t.closest('[data-sec]'), key = sec ? sec.getAttribute('data-sec') : null, items = key ? cmsItems(key) : [];
+    if (t.hasAttribute('data-cms-goto')) { CMSD.page = t.getAttribute('data-cms-goto'); return go('cms'); }
+    if (t.hasAttribute('data-cms-add')) return cmsEdit(t.getAttribute('data-cms-add'), -1);
+    if (t.hasAttribute('data-cms-edit')) return cmsEdit(key, Number(t.getAttribute('data-cms-edit')));
     if (t.hasAttribute('data-cms-del')) {
       if (!confirm('ลบรายการนี้ออกจากเว็บไซต์?')) return;
       items.splice(Number(t.getAttribute('data-cms-del')), 1);
-      return cmsSave(tab, items).then(paintCms).catch(handleErr);
+      return cmsSave(key, items).then(paintCms).catch(handleErr);
     }
-    if (t.hasAttribute('data-cms-up')) {
-      var i = Number(t.getAttribute('data-cms-up')); if (i < 1) return;
-      var tmp = items[i - 1]; items[i - 1] = items[i]; items[i] = tmp;
-      return cmsSave(tab, items).then(paintCms).catch(handleErr);
+    if (t.hasAttribute('data-cms-up') || t.hasAttribute('data-cms-down')) {
+      var up = t.hasAttribute('data-cms-up'), i = Number(t.getAttribute(up ? 'data-cms-up' : 'data-cms-down')), k = up ? i - 1 : i + 1;
+      if (k < 0 || k >= items.length) return;
+      var tmp = items[k]; items[k] = items[i]; items[i] = tmp;
+      return cmsSave(key, items).then(paintCms).catch(handleErr);
+    }
+    if (t.hasAttribute('data-cms-toggle')) {
+      var ti = Number(t.getAttribute('data-cms-toggle')); if (!items[ti]) return;
+      items[ti] = Object.assign({}, items[ti], { active: !onOf(items[ti]) });
+      return cmsSave(key, items).then(paintCms).catch(handleErr);
     }
     if (t.hasAttribute('data-cms-msg')) return api('setContactStatus', { id: t.getAttribute('data-cms-msg'), status: t.getAttribute('data-st') }).then(function () { go('cms'); }).catch(handleErr);
+    if (t.hasAttribute('data-cms-prev-page')) { var pg = cmsPage(); return openPreview(pg.file, '', null); }
+    if (t.hasAttribute('data-cms-prev')) {
+      var k2 = t.getAttribute('data-cms-prev'), info = cmsSection(k2), d = draftFor(k2);
+      if (CMS_TABS[k2] && k2 === 'seo') return seoPreview(d || cmsObj('seo'));
+      var draft = {}; if (d) draft[k2] = d;
+      var file = (info && info.sec.file) || (info && info.page.file) || 'index.html';
+      return openPreview(file, info && info.sec.anchor, draft);
+    }
+    if (t.hasAttribute('data-cms-draft')) {
+      var bg = t.closest('.modal-bg'), form = bg && bg.querySelector('#m-form'), ek = bg && bg.getAttribute('data-edit-key'), ei = Number(bg && bg.getAttribute('data-edit-idx'));
+      if (!form || !ek) return;
+      var edef = CMS_TABS[ek], list = cmsItems(ek), cur = cmsRead(form, edef), base = ei >= 0 ? (list[ei] || {}) : {};
+      var merged = Object.assign({ id: 'preview' }, base, cur);
+      if (ei >= 0) list[ei] = merged; else list.push(merged);
+      var inf = cmsSection(ek), dr = {}; dr[ek] = list;
+      return openPreview((inf && inf.sec.file) || (inf && inf.page.file) || 'index.html', inf && inf.sec.anchor, dr);
+    }
   });
 
   // ---------- เหตุการณ์ (delegation) ----------
