@@ -266,7 +266,7 @@
   function renderShell() {
     var nav = menuItems().map(function (m) {
       return '<button class="nav-item" data-nav="' + m.id + '">' + icon(m.id) + '<span class="lg">' + esc(m.label) + '</span><span class="sm-l">' + esc(m.short || m.label) + '</span>' + (m.id === 'cms' ? '<span class="nav-caret" data-cms-fold role="button" aria-label="ย่อ/ขยายเมนูย่อย"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>' : '') + '</button>' +
-        (m.id === 'cms' ? '<div class="nav-sub" id="nav-sub-cms">' + CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '">' + esc(p.label) + '</button>'; }).join('') + '</div>' : '');
+        (m.id === 'cms' ? '<div class="nav-sub" id="nav-sub-cms">' + cmsNavHtml() + '</div>' : '');
     }).join('');
     $app.innerHTML =
       '<div class="shell"><nav class="sidebar">' +
@@ -1324,15 +1324,15 @@
   var CMS_PAGES = [
     { id: 'home', label: 'หน้าแรก', file: 'index.html', sections: [
       { key: 'banners', anchor: 'hero' }, { key: 'stats', anchor: 'hero' },
-      { link: 'services', title: 'การ์ดบริการ', desc: 'หน้าแรกแสดง 3 บริการแรกจากหน้า "บริการ" (แก้ที่หน้าบริการ)', anchor: 'svc' },
+      { link: 'services', lsec: 'services', title: 'การ์ดบริการ', desc: 'หน้าแรกแสดง 3 บริการแรกจากหน้า "บริการ" (แก้ที่หน้าบริการ)', anchor: 'svc' },
       { key: 'posts', anchor: 'works-anchor' }, { key: 'faq', anchor: 'faq-anchor' },
-      { link: 'global', title: 'ปุ่มโซเชียลท้ายหน้า', desc: 'แก้ที่ "ทั้งเว็บไซต์ › โซเชียล/ลิงก์ติดต่อ"', anchor: 'socials' }] },
+      { link: 'global', lsec: 'socials', title: 'ปุ่มโซเชียลท้ายหน้า', desc: 'แก้ที่ "ทั้งเว็บไซต์ › โซเชียล/ลิงก์ติดต่อ"', anchor: 'socials' }] },
     { id: 'services', label: 'บริการ', file: 'services.html', sections: [{ key: 'services', anchor: 'svc-blocks' }, { key: 'process', anchor: 'steps' }] },
     { id: 'contact', label: 'ติดต่อ', file: 'contact.html', sections: [{ key: 'messages' }, { key: 'contact', anchor: 'info' }] },
     { id: 'about', label: 'เกี่ยวกับเรา', file: 'about.html', sections: [{ key: 'about', anchor: 'about-intro' }, { key: 'timeline', anchor: 'about-timeline-wrap' }] },
     { id: 'global', label: 'ทั้งเว็บไซต์', file: 'index.html', sections: [{ key: 'socials', anchor: 'socials' }, { key: 'seo', seo: true }, { key: 'images' }] }
   ];
-  var CMSD = { page: 'home', data: null, msgs: null, imgs: null };
+  var CMSD = { page: 'home', sec: '', data: null, msgs: null, imgs: null };
   // แท็บรายการ = array, แท็บฟอร์ม (ติดต่อ/SEO) = object — กันชนิดข้อมูลไม่ตรงทำให้ .slice พัง
   function cmsItems(k) { var v = CMSD.data && CMSD.data[k]; return Array.isArray(v) ? v.slice() : []; }
   function cmsObj(k) { var v = CMSD.data && CMSD.data[k]; return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }
@@ -1482,16 +1482,35 @@
   function cmsSave(key, value) {
     return api('saveSiteContent', { key: key, value: value }).then(function () { if (!CMSD.data) CMSD.data = {}; CMSD.data[key] = value; toast('บันทึกแล้ว'); });
   }
+  function secId(sec, n) { return sec.key || ('link' + n); }
+  function secTitle(sec) { return sec.key ? CMS_TABS[sec.key].label : sec.title; }
+  function curSec() {
+    var pg = cmsPage(), r = null;
+    pg.sections.forEach(function (x, n) { if (!r && secId(x, n) === CMSD.sec) r = { sec: x, n: n }; });
+    return r || { sec: pg.sections[0], n: 0 };
+  }
+  function cmsNavHtml() {
+    return CMS_PAGES.map(function (p) {
+      return '<div class="nav-cat">' + esc(p.label) + '</div>' + p.sections.map(function (x, n) {
+        return '<button type="button" data-cms-page="' + p.id + '" data-cms-sec="' + esc(secId(x, n)) + '">' + esc(secTitle(x)) + '</button>';
+      }).join('');
+    }).join('');
+  }
   function cmsPage() { return CMS_PAGES.filter(function (p) { return p.id === CMSD.page; })[0] || CMS_PAGES[0]; }
-  function cmsPageSeg() { return '<div class="seg cms-tabs cms-pages-m">' + CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '" class="' + (CMSD.page === p.id ? 'on' : '') + '">' + p.label + '</button>'; }).join('') + '</div>'; }
+  function cmsPageSeg() {
+    var pg = cmsPage(), cs = curSec();
+    return '<div class="cms-pages-m"><div class="seg cms-tabs">' + CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '" class="' + (CMSD.page === p.id ? 'on' : '') + '">' + p.label + '</button>'; }).join('') + '</div>' +
+      '<div class="seg cms-tabs">' + pg.sections.map(function (x, n) { return '<button type="button" data-cms-page="' + pg.id + '" data-cms-sec="' + esc(secId(x, n)) + '" class="' + (secId(x, n) === secId(cs.sec, cs.n) ? 'on' : '') + '">' + esc(secTitle(x)) + '</button>'; }).join('') + '</div></div>';
+  }
   function syncCmsNav() {
     var sub = document.getElementById('nav-sub-cms'); if (!sub) return;
     sub.classList.toggle('open', S.view === 'cms' && !S.cmsFold);
     var nb = document.querySelector('[data-nav=cms]'); if (nb) nb.classList.toggle('fold', !!S.cmsFold || S.view !== 'cms');
-    Array.prototype.forEach.call(sub.querySelectorAll('[data-cms-page]'), function (b) { b.classList.toggle('on', b.getAttribute('data-cms-page') === CMSD.page); });
+    var cs = curSec(), cid = secId(cs.sec, cs.n);
+    Array.prototype.forEach.call(sub.querySelectorAll('[data-cms-page]'), function (b) { b.classList.toggle('on', b.getAttribute('data-cms-page') === CMSD.page && b.getAttribute('data-cms-sec') === cid); });
   }
   function viewCms() {
-    var pg = cmsPage(), keys = pg.sections.map(function (x) { return x.key; });
+    var cs = curSec(), keys = [cs.sec.key];
     var jobs = [api('getSiteContentAdmin')];
     jobs.push(keys.indexOf('messages') >= 0 ? api('listContactMessages') : Promise.resolve(null));
     jobs.push(keys.indexOf('images') >= 0 ? api('listSiteImages') : Promise.resolve(null));
@@ -1552,26 +1571,25 @@
     return '<form id="cms-form-' + key + '" data-cms-form="' + key + '" style="padding:0 16px 16px"><div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, obj[f[0]]); }).join('') + '</div><div class="modal-foot"><button type="submit" class="btn primary">บันทึก</button></div></form>';
   }
   function paintCms() {
-    var pg = cmsPage(), html = cmsPageSeg() + '<div class="between pg-h"><div><h2 class="pg-t">หน้า' + esc(pg.label) + '</h2><p class="muted sm">แต่ละกล่องคือหนึ่งส่วน (section) บนหน้าเว็บ เรียงตามที่ลูกค้าเห็นจากบนลงล่าง</p></div>' + (pg.file ? '<button type="button" class="btn" data-cms-prev-page>👁 ดูตัวอย่างทั้งหน้า</button>' : '') + '</div>';
-    pg.sections.forEach(function (sec, n) {
-      var key = sec.key, def = key ? CMS_TABS[key] : null;
-      html += '<section class="card sec-card" id="sec-' + esc(key || ('l' + n)) + '">';
-      if (sec.link) {
-        html += secHead(null, sec) + '<div style="padding:0 16px 16px"><button type="button" class="btn small" data-cms-goto="' + esc(sec.link) + '">ไปแก้ไข →</button></div>';
-      } else {
-        html += secHead(key, sec, def && def.list ? '<button type="button" class="btn small primary" data-cms-add="' + esc(key) + '">+ เพิ่ม</button>' : '') + '<div data-sec="' + esc(key) + '">' + secBody(key) + '</div>';
-      }
-      html += '</section>';
-    });
+    var pg = cmsPage(), cs = curSec(), sec = cs.sec, n = cs.n, key = sec.key, def = key ? CMS_TABS[key] : null;
+    var html = cmsPageSeg() + '<div class="between pg-h"><div><div class="crumb">' + esc(pg.label) + ' › ' + esc(secTitle(sec)) + '</div><h2 class="pg-t">' + esc(secTitle(sec)) + '</h2></div>' + (pg.file ? '<button type="button" class="btn" data-cms-prev-page>👁 ดูตัวอย่างทั้งหน้า' + esc(pg.label) + '</button>' : '') + '</div>';
+    html += '<section class="card sec-card" id="sec-' + esc(secId(sec, n)) + '">';
+    if (sec.link) {
+      html += secHead(null, sec) + '<div style="padding:0 16px 16px"><button type="button" class="btn small" data-cms-goto="' + esc(sec.link) + '" data-cms-gsec="' + esc(sec.lsec) + '">ไปแก้ไข →</button></div>';
+    } else {
+      html += secHead(key, sec, def && def.list ? '<button type="button" class="btn small primary" data-cms-add="' + esc(key) + '">+ เพิ่ม</button>' : '') + '<div data-sec="' + esc(key) + '">' + secBody(key) + '</div>';
+    }
+    html += '</section>';
     main().innerHTML = html;
     Array.prototype.forEach.call(document.querySelectorAll('form[data-cms-form]'), function (form) {
-      var key = form.getAttribute('data-cms-form'), def = CMS_TABS[key];
-      form.addEventListener('submit', function (e) { e.preventDefault(); var o = cmsRead(form, def), er = cmsValidate(key, o); if (er) return toast(er, true); cmsSave(key, o).catch(handleErr); });
-      if (key === 'about' || key === 'contact' || key === 'seo') {
+      var k = form.getAttribute('data-cms-form'), d = CMS_TABS[k];
+      form.addEventListener('submit', function (e) { e.preventDefault(); var o = cmsRead(form, d), er = cmsValidate(k, o); if (er) return toast(er, true); cmsSave(k, o).catch(handleErr); });
+      if (k === 'about' || k === 'contact' || k === 'seo') {
         var foot = form.querySelector('.modal-foot');
-        if (foot) foot.insertAdjacentHTML('afterbegin', '<button type="button" class="btn" data-cms-prev="' + key + '">👁 ดูตัวอย่างตามที่กรอก</button>');
+        if (foot) foot.insertAdjacentHTML('afterbegin', '<button type="button" class="btn" data-cms-prev="' + k + '">👁 ดูตัวอย่างตามที่กรอก</button>');
       }
     });
+    syncCmsNav();
   }
   function cmsEdit(key, idx) {
     var def = CMS_TABS[key], items = cmsItems(key), it = idx >= 0 ? (items[idx] || {}) : { active: true };
@@ -1620,10 +1638,10 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-cms-page],[data-cms-add],[data-cms-edit],[data-cms-del],[data-cms-up],[data-cms-down],[data-cms-toggle],[data-cms-msg],[data-cms-prev],[data-cms-prev-page],[data-cms-draft],[data-cms-goto]');
     if (!t) return;
-    if (t.hasAttribute('data-cms-page')) { e.preventDefault(); CMSD.page = t.getAttribute('data-cms-page'); if (S.view !== 'cms') return go('cms'); return go('cms'); }
+    if (t.hasAttribute('data-cms-page')) { e.preventDefault(); CMSD.page = t.getAttribute('data-cms-page'); CMSD.sec = t.getAttribute('data-cms-sec') || ''; return go('cms'); }
     if (S.view !== 'cms') return;
     var sec = t.closest('[data-sec]'), key = sec ? sec.getAttribute('data-sec') : null, items = key ? cmsItems(key) : [];
-    if (t.hasAttribute('data-cms-goto')) { CMSD.page = t.getAttribute('data-cms-goto'); return go('cms'); }
+    if (t.hasAttribute('data-cms-goto')) { CMSD.page = t.getAttribute('data-cms-goto'); CMSD.sec = t.getAttribute('data-cms-gsec') || ''; return go('cms'); }
     if (t.hasAttribute('data-cms-add')) return cmsEdit(t.getAttribute('data-cms-add'), -1);
     if (t.hasAttribute('data-cms-edit')) return cmsEdit(key, Number(t.getAttribute('data-cms-edit')));
     if (t.hasAttribute('data-cms-del')) {

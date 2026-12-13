@@ -448,3 +448,11 @@ button.badge { border: 0; cursor: pointer; font: inherit; }
 .nav-caret:hover { background: rgba(255, 255, 255, .15); }
 .nav-item:not(.fold) .nav-caret { transform: rotate(180deg); }
 @media (max-width: 860px) { .nav-caret { display: none; } }
+
+.nav-cat { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: #7f93ad; padding: 10px 10px 4px; font-weight: 600; }
+.nav-cat:first-child { padding-top: 2px; }
+.crumb { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+.cms-pages-m { flex-direction: column; gap: 8px; }
+.cms-pages-m .seg { overflow-x: auto; }
+@media (max-width: 860px) { .cms-pages-m { display: flex; } }
+.sec-h h3 { display: none; }
