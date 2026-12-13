@@ -1490,24 +1490,24 @@
     return r || { sec: pg.sections[0], n: 0 };
   }
   function cmsNavHtml() {
-    return CMS_PAGES.map(function (p) {
-      return '<div class="nav-cat">' + esc(p.label) + '</div>' + p.sections.map(function (x, n) {
-        return '<button type="button" data-cms-page="' + p.id + '" data-cms-sec="' + esc(secId(x, n)) + '">' + esc(secTitle(x)) + '</button>';
-      }).join('');
-    }).join('');
+    return CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '">' + esc(p.label) + '</button>'; }).join('');
   }
   function cmsPage() { return CMS_PAGES.filter(function (p) { return p.id === CMSD.page; })[0] || CMS_PAGES[0]; }
   function cmsPageSeg() {
     var pg = cmsPage(), cs = curSec();
-    return '<div class="cms-pages-m"><div class="seg cms-tabs">' + CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '" class="' + (CMSD.page === p.id ? 'on' : '') + '">' + p.label + '</button>'; }).join('') + '</div>' +
-      '<div class="seg cms-tabs">' + pg.sections.map(function (x, n) { return '<button type="button" data-cms-page="' + pg.id + '" data-cms-sec="' + esc(secId(x, n)) + '" class="' + (secId(x, n) === secId(cs.sec, cs.n) ? 'on' : '') + '">' + esc(secTitle(x)) + '</button>'; }).join('') + '</div></div>';
+    return '<div class="cms-pages-m"><div class="seg cms-tabs">' + CMS_PAGES.map(function (p) { return '<button type="button" data-cms-page="' + p.id + '" class="' + (CMSD.page === p.id ? 'on' : '') + '">' + p.label + '</button>'; }).join('') + '</div></div>';
+  }
+  function cmsSecTabs() {
+    var pg = cmsPage(), cs = curSec();
+    return '<div class="sec-tabs" role="tablist">' + pg.sections.map(function (x, n) {
+      return '<button type="button" role="tab" data-cms-page="' + pg.id + '" data-cms-sec="' + esc(secId(x, n)) + '" class="' + (secId(x, n) === secId(cs.sec, cs.n) ? 'on' : '') + '">' + esc(secTitle(x)) + '</button>';
+    }).join('') + '</div>';
   }
   function syncCmsNav() {
     var sub = document.getElementById('nav-sub-cms'); if (!sub) return;
     sub.classList.toggle('open', S.view === 'cms' && !S.cmsFold);
     var nb = document.querySelector('[data-nav=cms]'); if (nb) nb.classList.toggle('fold', !!S.cmsFold || S.view !== 'cms');
-    var cs = curSec(), cid = secId(cs.sec, cs.n);
-    Array.prototype.forEach.call(sub.querySelectorAll('[data-cms-page]'), function (b) { b.classList.toggle('on', b.getAttribute('data-cms-page') === CMSD.page && b.getAttribute('data-cms-sec') === cid); });
+    Array.prototype.forEach.call(sub.querySelectorAll('[data-cms-page]'), function (b) { b.classList.toggle('on', b.getAttribute('data-cms-page') === CMSD.page); });
   }
   function viewCms() {
     var cs = curSec(), keys = [cs.sec.key];
@@ -1572,7 +1572,7 @@
   }
   function paintCms() {
     var pg = cmsPage(), cs = curSec(), sec = cs.sec, n = cs.n, key = sec.key, def = key ? CMS_TABS[key] : null;
-    var html = cmsPageSeg() + '<div class="between pg-h"><div><div class="crumb">' + esc(pg.label) + ' › ' + esc(secTitle(sec)) + '</div><h2 class="pg-t">' + esc(secTitle(sec)) + '</h2></div>' + (pg.file ? '<button type="button" class="btn" data-cms-prev-page>👁 ดูตัวอย่างทั้งหน้า' + esc(pg.label) + '</button>' : '') + '</div>';
+    var html = cmsPageSeg() + '<div class="between pg-h"><div><div class="crumb">แต่ละแท็บคือหนึ่งส่วนบนหน้าเว็บ</div><h2 class="pg-t">หน้า' + esc(pg.label) + '</h2></div>' + (pg.file ? '<button type="button" class="btn" data-cms-prev-page>👁 ดูตัวอย่างทั้งหน้า' + esc(pg.label) + '</button>' : '') + '</div>' + cmsSecTabs();
     html += '<section class="card sec-card" id="sec-' + esc(secId(sec, n)) + '">';
     if (sec.link) {
       html += secHead(null, sec) + '<div style="padding:0 16px 16px"><button type="button" class="btn small" data-cms-goto="' + esc(sec.link) + '" data-cms-gsec="' + esc(sec.lsec) + '">ไปแก้ไข →</button></div>';

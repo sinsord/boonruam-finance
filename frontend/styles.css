@@ -456,3 +456,9 @@ button.badge { border: 0; cursor: pointer; font: inherit; }
 .cms-pages-m .seg { overflow-x: auto; }
 @media (max-width: 860px) { .cms-pages-m { display: flex; } }
 .sec-h h3 { display: none; }
+
+.nav-cat { display: none; }
+.sec-tabs { display: flex; gap: 4px; border-bottom: 2px solid #e3e8ef; margin: 0 0 16px; overflow-x: auto; overflow-y: hidden; }
+.sec-tabs button { border: 0; background: none; padding: 10px 16px; cursor: pointer; font: inherit; font-size: 14.5px; color: var(--muted); white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -2px; border-radius: 8px 8px 0 0; }
+.sec-tabs button:hover { background: #f1f5fa; }
+.sec-tabs button.on { color: var(--accent); font-weight: 600; border-bottom-color: var(--accent); }
