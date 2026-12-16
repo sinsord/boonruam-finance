@@ -1329,9 +1329,7 @@
   var CMS_PAGES = [
     { id: 'home', label: 'หน้าแรก', file: 'index.html', sections: [
       { key: 'banners', anchor: 'hero' }, { key: 'stats', anchor: 'hero' },
-      { link: 'services', lsec: 'services', title: 'การ์ดบริการ', desc: 'หน้าแรกแสดง 3 บริการแรกจากหน้า "บริการ" (แก้ที่หน้าบริการ)', anchor: 'svc' },
-      { key: 'posts', anchor: 'works-anchor' }, { key: 'faq', anchor: 'faq-anchor' },
-      { link: 'global', lsec: 'socials', title: 'ปุ่มโซเชียลท้ายหน้า', desc: 'แก้ที่ "ทั้งเว็บไซต์ › โซเชียล/ลิงก์ติดต่อ"', anchor: 'socials' }] },
+      { key: 'posts', anchor: 'works-anchor' }, { key: 'faq', anchor: 'faq-anchor' }] },
     { id: 'services', label: 'บริการ', file: 'services.html', sections: [{ key: 'services', anchor: 'svc-blocks' }, { key: 'process', anchor: 'steps' }] },
     { id: 'contact', label: 'ติดต่อ', file: 'contact.html', sections: [{ key: 'messages' }, { key: 'contact', anchor: 'info' }] },
     { id: 'about', label: 'เกี่ยวกับเรา', file: 'about.html', sections: [{ key: 'about', anchor: 'about-intro' }, { key: 'timeline', anchor: 'about-timeline-wrap' }] },
