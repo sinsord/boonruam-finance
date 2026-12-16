@@ -249,7 +249,7 @@
   function userPill() {
     var u = S.me || {};
     var pic = safeUrl(u.picture) ? '<img class="pill-av" src="' + esc(u.picture) + '" alt="">' : '<span class="pill-av">' + esc(String(u.name || '?').charAt(0)) + '</span>';
-    return '<div class="user-pill">' + pic + '<div class="pill-t"><div class="pill-n">' + esc(u.name) + ' (' + esc(ROLE_TH[u.role] || u.role) + ')</div><div class="pill-s">เชื่อมต่อ LINE</div></div>' +
+    return '<div class="user-pill">' + pic + '<div class="pill-t"><div class="pill-n">' + esc(u.name) + ' (' + esc(u.role_name || ROLE_TH[u.role] || u.role) + ')</div><div class="pill-s">เชื่อมต่อ LINE</div></div>' +
       '<button type="button" class="pill-out" id="btn-logout" aria-label="ออกจากระบบ">' + icon('logout', 17) + '</button></div>';
   }
   function renderShell() {
@@ -951,14 +951,15 @@
     window.open('https://line.me/R/share?text=' + encodeURIComponent('เปิดลิงก์เพื่อผูกบัญชี LINE เข้าระบบการเงิน บุญรวมการช่าง' + (name ? ' (' + name + ')' : '') + '\n' + url), '_blank');
   }
   function viewUsers() {
-    return api('listUsers').then(function (users) {
-      users = users || [];
+    return Promise.all([api('listUsers'), api('listRoles').catch(function () { return null; })]).then(function (rr) {
+      var users = rr[0] || [];
+      if (rr[1] && rr[1].roles) syncRoles(rr[1].roles);
       UM = {};
       var act = 0, pend = 0, off = 0;
       users.forEach(function (u) { UM[u.id] = u; if (!u.linked) pend++; else if (u.active) act++; else off++; });
       var body = users.map(function (u, i) {
         var self = S.me && String(S.me.id) === String(u.id), on = u.active === true;
-        var opts = Object.keys(ROLE_TH).map(function (r) { return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + ROLE_TH[r] + '</option>'; }).join('');
+        var opts = Object.keys(ROLE_TH).map(function (r) { return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + esc(ROLE_TH[r]) + '</option>'; }).join('');
         var ini = esc(String(u.full_name || u.name || '?').charAt(0));
         var pic = !u.linked ? '<span class="avatar-s own" style="background:#e5e9f0;color:#94a3b8;border:1.5px dashed #c7d3e2">' + ini + '</span>' :
           (safeUrl(u.picture) ? '<img class="avatar" src="' + esc(u.picture) + '" alt="">' : '<span class="avatar-s own" style="background:' + AV_COLORS[i % 5] + '">' + ini + '</span>');
@@ -971,7 +972,7 @@
             '<button class="btn small line-btn" data-u-line="' + esc(u.id) + '">ส่งลิงก์</button> <button class="btn small" data-u-copy="' + esc(u.id) + '">คัดลอกลิงก์</button>') + '</div>';
         } else st = on ? '<span class="stat s-active"><span class="dot"></span>ใช้งานอยู่</span>' : '<span class="stat s-off"><span class="dot"></span>ปิดใช้งาน</span>';
         return '<tr' + (!u.linked ? ' style="background:#fffdf7"' : '') + '><td class="u-td"><div class="u-cell">' + pic + '<div><div><b>' + esc(u.full_name || u.name) + '</b>' + (u.full_name && u.name && u.name !== u.full_name ? ' <span class="muted xs">(' + esc(u.name) + ')</span>' : '') + '</div><div class="muted xs">' + sub + '</div></div></div></td>' +
-          '<td data-l="บทบาท"><select class="role-sel ' + (ROLE_CLS[u.role] || '') + '" data-user-role="' + esc(u.id) + '" aria-label="บทบาท"' + (self ? ' disabled' : '') + '>' + opts + '</select></td><td data-l="สถานะ">' + st + '</td>' +
+          '<td data-l="บทบาท"><select class="role-sel ' + (ROLE_CLS[u.role] || 'r-view') + '" data-user-role="' + esc(u.id) + '" aria-label="บทบาท"' + (self ? ' disabled' : '') + '>' + opts + '</select></td><td data-l="สถานะ">' + st + '</td>' +
           '<td data-l="เปิดใช้งาน"><label class="switch"><input type="checkbox" data-user-active="' + esc(u.id) + '"' + (on ? ' checked' : '') + (self ? ' disabled' : '') + ' aria-label="เปิดใช้งาน"><span class="knob"></span></label></td>' +
           '<td class="right">' + (!u.linked ? '<button class="icon-btn danger" aria-label="ลบบัญชี" data-u-del="' + esc(u.id) + '">🗑</button>' : '') + '</td></tr>';
       }).join('');
@@ -995,7 +996,7 @@
     });
   }
   function openAddUser() {
-    var roleOpts = ['staff', 'accountant', 'viewer', 'owner'].map(function (r) { return '<option value="' + r + '">' + ROLE_TH[r] + '</option>'; }).join('');
+    var roleOpts = Object.keys(ROLE_TH).filter(function (r) { return r !== 'owner'; }).concat(['owner']).map(function (r) { return '<option value="' + r + '"' + (r === 'staff' ? ' selected' : '') + '>' + esc(ROLE_TH[r]) + '</option>'; }).join('');
     function opt(v, t, s, on) { return '<label class="opt' + (on ? ' sel' : '') + '"><input type="radio" name="sendvia" value="' + v + '"' + (on ? ' checked' : '') + '><div><div class="opt-t">' + t + '</div><div class="muted xs">' + s + '</div></div></label>'; }
     var m = modal('สร้างบัญชีผู้ใช้ใหม่',
       '<p class="muted sm" style="margin-top:-4px">กรอกข้อมูลเพื่อสร้างบัญชีก่อน แล้วค่อยส่งลิงก์ให้ผูก LINE ภายหลัง</p><div class="form-grid">' +
@@ -1031,50 +1032,87 @@
   var ACT_TH = { view: 'ดูข้อมูล', add: 'เพิ่ม', edit: 'แก้ไข', delete: 'ลบ', import: 'นำเข้า', export: 'ส่งออก' };
   var ACT_ORDER = ['view', 'add', 'edit', 'delete', 'import', 'export'];
   var RM = null;
+  // ชื่อ Role ที่เจ้าของตั้งเองมาจากเซิร์ฟเวอร์ — เก็บไว้ใน ROLE_TH ให้ทุกหน้าใช้ร่วมกัน
+  function syncRoles(list) {
+    Object.keys(ROLE_TH).forEach(function (k) { delete ROLE_TH[k]; });
+    (list || []).forEach(function (r) { ROLE_TH[r.id] = r.name; });
+  }
   function viewRoles() {
     return api('getPermissions').then(function (d) {
-      RM = { menus: d.menus, perms: d.perms, role: RM && RM.role ? RM.role : 'accountant', dirty: {} };
-      renderRoles();
+      RM = { menus: d.menus, perms: d.perms || {}, roles: d.roles || [] };
+      syncRoles(RM.roles);
+      renderRoleList();
     });
   }
-  function renderRoles() {
-    var tabs = ['owner', 'accountant', 'staff', 'viewer'].map(function (r) { return '<button type="button" class="rm-tab' + (RM.role === r ? ' on' : '') + '" data-rm-role="' + r + '">' + ROLE_TH[r] + '</button>'; }).join('');
-    var locked = RM.role === 'owner', cur = RM.perms[RM.role] || {};
+  function permCount(r) {
+    var n = 0, t = 0;
+    Object.keys(RM.menus).forEach(function (m) { RM.menus[m].forEach(function (a) { t++; if (r.id === 'owner' || (RM.perms[r.id] && RM.perms[r.id][m] && RM.perms[r.id][m][a])) n++; }); });
+    return n + ' / ' + t;
+  }
+  function renderRoleList() {
+    var body = RM.roles.map(function (r) {
+      var own = r.id === 'owner';
+      return '<tr><td class="u-td"><b>' + esc(r.name) + '</b>' + (own ? ' <span class="badge b-wait">ระบบ</span>' : '') + '<div class="muted xs">' + esc(r.desc || '—') + '</div></td>' +
+        '<td data-l="ผู้ใช้งาน">' + (r.users || 0) + ' คน</td><td data-l="สิทธิ์ที่เปิด">' + (own ? 'ทั้งหมด' : permCount(r)) + '</td>' +
+        '<td class="right nowrap"><button class="icon-btn" aria-label="แก้ไข Role ' + esc(r.name) + '" title="' + (own ? 'Role เจ้าของระบบแก้ไขไม่ได้' : 'แก้ไข') + '" data-role-edit="' + esc(r.id) + '"' + (own ? ' disabled' : '') + '>✎</button>' +
+        '<button class="icon-btn danger" aria-label="ลบ Role ' + esc(r.name) + '" title="' + (own ? 'Role เจ้าของระบบลบไม่ได้' : 'ลบ') + '" data-role-del="' + esc(r.id) + '"' + (own ? ' disabled' : '') + '>🗑</button></td></tr>';
+    }).join('');
+    setHead('กำหนด Role และสิทธิ์การเข้าถึงของแต่ละเมนู');
+    main().innerHTML = '<div class="page-head"><div class="muted">' + RM.roles.length + ' Role</div><div class="actions"><button class="btn primary" data-role-add>+ เพิ่ม Role</button></div></div>' +
+      '<div class="card" style="padding:4px 4px 0"><div class="table-wrap"><table class="dt cardify"><thead><tr><th>Role</th><th>ผู้ใช้งาน</th><th>สิทธิ์ที่เปิด</th><th class="right">จัดการ</th></tr></thead><tbody>' + body + '</tbody></table></div></div>' +
+      '<div class="note-box"><b>การลบ Role</b> ลบได้เฉพาะ Role ที่ไม่มีผู้ใช้ใช้งานอยู่ — ถ้ายังมีผู้ใช้ ให้ไปที่ “จัดการผู้ใช้” ย้ายผู้ใช้ไป Role อื่นก่อน · Role “เจ้าของระบบ” เข้าถึงได้ทุกอย่างและแก้/ลบไม่ได้ · เมนูจัดการผู้ใช้และโควต้าระบบเป็นของเจ้าของเท่านั้น · พนักงานบันทึกได้เฉพาะรายจ่ายและไม่เห็นหมวดเงินเดือน · เฉพาะฝ่ายบัญชีกับเจ้าของที่เห็นหมวดเงินเดือน</div>';
+    main().onclick = function (e) {
+      var t = e.target.closest('[data-role-add],[data-role-edit],[data-role-del]');
+      if (!t || t.disabled) return;
+      if (t.hasAttribute('data-role-add')) return openRoleForm(null);
+      if (t.hasAttribute('data-role-edit')) return openRoleForm(t.getAttribute('data-role-edit'));
+      var id = t.getAttribute('data-role-del'), r = RM.roles.filter(function (x) { return x.id === id; })[0];
+      if (!r) return;
+      if ((r.users || 0) > 0) {
+        var m = modal('ลบ Role “' + r.name + '” ไม่ได้',
+          '<p>ยังมีผู้ใช้ <b>' + r.users + ' คน</b> ใช้งาน Role นี้อยู่</p><p class="muted sm">ต้องย้ายผู้ใช้เหล่านั้นไปเป็น Role อื่นก่อน แล้วจึงลบ Role นี้ได้</p>' +
+          '<div class="actions" style="margin-top:8px"><button type="button" class="btn primary" data-goto-users>ไปหน้าจัดการผู้ใช้</button></div>', null);
+        m.el.querySelector('[data-goto-users]').onclick = function () { m.close(); go('users'); };
+        return;
+      }
+      if (!confirm('ลบ Role “' + r.name + '” ?\nการลบนี้ย้อนกลับไม่ได้')) return;
+      api('deleteRole', { id: id }).then(function () { toast('ลบ Role แล้ว'); go('roles'); }).catch(handleErr);
+    };
+  }
+  function rolePermTable(perms) {
     function cell(menu, act) {
       if (RM.menus[menu].indexOf(act) < 0) return '<td><span class="na">–</span></td>';
-      var on = locked || (cur[menu] && cur[menu][act]);
-      return '<td><span class="mx' + (on ? ' on' : '') + (locked ? ' lock' : '') + '"' + (locked ? '' : ' role="checkbox" tabindex="0" aria-checked="' + (on ? 'true' : 'false') + '" data-rm-chk="' + menu + '|' + act + '"') + '>' + (on ? '✓' : '') + '</span></td>';
+      var on = perms[menu] && perms[menu][act];
+      return '<td><span class="mx' + (on ? ' on' : '') + '" role="checkbox" tabindex="0" aria-checked="' + (on ? 'true' : 'false') + '" data-rm-chk="' + menu + '|' + act + '">' + (on ? '✓' : '') + '</span></td>';
     }
-    var rows = Object.keys(MENU_TH).map(function (m) {
-      return '<tr><td>' + MENU_TH[m] + '</td>' + ACT_ORDER.map(function (a) { return cell(m, a); }).join('') + '</tr>';
-    }).join('');
-    ['จัดการผู้ใช้', 'โควต้าระบบ'].forEach(function (n) {
-      rows += '<tr><td>' + n + ' <span class="muted xs">(เจ้าของเท่านั้น)</span></td>' + ACT_ORDER.map(function (a) { return a === 'view' ? '<td><span class="mx lock' + (locked ? ' on' : '') + '">' + (locked ? '✓' : '') + '</span></td>' : '<td><span class="na">–</span></td>'; }).join('') + '</tr>';
-    });
-    var dirty = Object.keys(RM.dirty).length;
-    setHead('เลือกบทบาท แล้วกำหนดสิทธิ์ของแต่ละเมนู');
-    main().innerHTML = '<div class="page-head"><div class="rm-tabs"><b>บทบาท (Role):</b>' + tabs + '</div><div class="actions"><button class="btn primary" data-rm-save' + (dirty ? '' : ' disabled') + '>บันทึกการเปลี่ยนแปลง' + (dirty ? ' (' + dirty + ')' : '') + '</button></div></div>' +
-      '<div class="card" style="padding:8px 10px 14px"><div class="table-wrap"><table class="dt matrix rm"><thead><tr><th>เมนู</th>' + ACT_ORDER.map(function (a) { return '<th class="center">' + ACT_TH[a] + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
-      '<div class="rm-legend"><span><span class="mx on sm">✓</span> อนุญาต</span><span><span class="mx sm"></span> ไม่อนุญาต</span><span><span class="na">–</span> ไม่มีการกระทำนี้ในเมนูนั้น</span></div>' +
-      '<div class="note-box">ตารางนี้แสดงสิทธิ์ของบทบาท <b>“' + ROLE_TH[RM.role] + '”</b> — กดสลับบทบาทด้านบนเพื่อตั้งค่าของบทบาทอื่น · คลิกช่องเพื่อเปิด/ปิดสิทธิ์ แล้วกด “บันทึกการเปลี่ยนแปลง” · บทบาท “เจ้าของระบบ” เปิดทุกช่องและแก้ไม่ได้<br>กฎตายตัวที่ตารางนี้เปลี่ยนไม่ได้: พนักงานบันทึกได้เฉพาะรายจ่ายและไม่เห็นหมวดเงินเดือน · เฉพาะฝ่ายบัญชีกับเจ้าของที่เห็นหมวดเงินเดือน · การส่งออก (Export) ซ่อน/แสดงปุ่มในหน้าเท่านั้น</div>';
-    main().onclick = function (e) {
-      var t = e.target.closest('[data-rm-role],[data-rm-chk],[data-rm-save]');
-      if (!t) return;
-      if (t.hasAttribute('data-rm-role')) { RM.role = t.getAttribute('data-rm-role'); return renderRoles(); }
-      if (t.hasAttribute('data-rm-chk')) {
-        var k = t.getAttribute('data-rm-chk').split('|'), p = RM.perms[RM.role];
-        p[k[0]] = p[k[0]] || {}; p[k[0]][k[1]] = !p[k[0]][k[1]];
-        // เอาสิทธิ์ "ดูข้อมูล" ออก = ใช้เมนูนั้นไม่ได้ จึงปิดการกระทำอื่นของเมนูนั้นด้วย
-        if (k[1] === 'view' && !p[k[0]].view) RM.menus[k[0]].forEach(function (a) { if (a !== 'view' && a !== 'export') p[k[0]][a] = false; });
-        if (k[1] !== 'view' && p[k[0]][k[1]] && RM.menus[k[0]].indexOf('view') >= 0) p[k[0]].view = true;
-        RM.dirty[RM.role] = true; return renderRoles();
-      }
-      if (t.hasAttribute('data-rm-save') && !t.disabled) {
-        var roles = Object.keys(RM.dirty);
-        return roles.reduce(function (pr, r) { return pr.then(function () { return api('savePermissions', { role: r, perms: RM.perms[r] }); }); }, Promise.resolve())
-          .then(function () { RM.dirty = {}; toast('บันทึกสิทธิ์แล้ว'); renderRoles(); }).catch(handleErr);
-      }
-    };
+    return '<div class="table-wrap"><table class="dt matrix rm"><thead><tr><th>เมนู</th>' + ACT_ORDER.map(function (a) { return '<th class="center">' + ACT_TH[a] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      Object.keys(MENU_TH).map(function (m) { return '<tr><td>' + MENU_TH[m] + '</td>' + ACT_ORDER.map(function (a) { return cell(m, a); }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function openRoleForm(id) {
+    var r = id ? RM.roles.filter(function (x) { return x.id === id; })[0] : null;
+    if (id && !r) return;
+    var perms = JSON.parse(JSON.stringify(r ? (RM.perms[id] || {}) : {}));
+    var m = modal(r ? 'แก้ไข Role' : 'เพิ่ม Role',
+      '<div class="field full"><label>ชื่อ Role <span style="color:#DC2626">*</span></label><input name="name" maxlength="40" required placeholder="เช่น หัวหน้าช่าง" value="' + esc(r ? r.name : '') + '"></div>' +
+      '<div class="field full"><label>รายละเอียด (ไม่บังคับ)</label><input name="desc" maxlength="200" placeholder="เช่น ดูโครงการและอัปโหลดรูปหน้างาน" value="' + esc(r ? r.desc : '') + '"></div>' +
+      '<div class="field full"><label>สิทธิ์การเข้าถึง</label><div id="rm-mx">' + rolePermTable(perms) + '</div>' +
+      '<div class="hint">คลิกช่อง (หรือกด Space/Enter) เพื่อเปิด/ปิดสิทธิ์ · ปิด “ดูข้อมูล” = ใช้เมนูนั้นไม่ได้ · เมนูจัดการผู้ใช้และโควต้าระบบเป็นของเจ้าของเท่านั้น</div></div>',
+      function (form) {
+        var v = formVals(form);
+        if (!v.name.trim()) { toast('กรุณาใส่ชื่อ Role', true); return false; }
+        return api('saveRole', { id: id || '', name: v.name, desc: v.desc, perms: perms }).then(function () { toast(r ? 'บันทึก Role แล้ว' : 'เพิ่ม Role แล้ว'); go('roles'); });
+      }, r ? 'บันทึก' : 'เพิ่ม Role');
+    function toggle(t) {
+      var k = t.getAttribute('data-rm-chk').split('|'), p = perms;
+      p[k[0]] = p[k[0]] || {}; p[k[0]][k[1]] = !p[k[0]][k[1]];
+      // เอาสิทธิ์ "ดูข้อมูล" ออก = ใช้เมนูนั้นไม่ได้ จึงปิดการกระทำอื่นของเมนูนั้นด้วย
+      if (k[1] === 'view' && !p[k[0]].view) RM.menus[k[0]].forEach(function (a) { if (a !== 'view' && a !== 'export') p[k[0]][a] = false; });
+      if (k[1] !== 'view' && p[k[0]][k[1]] && RM.menus[k[0]].indexOf('view') >= 0) p[k[0]].view = true;
+      m.el.querySelector('#rm-mx').innerHTML = rolePermTable(perms);
+      var again = m.el.querySelector('[data-rm-chk="' + k.join('|') + '"]'); if (again) again.focus();
+    }
+    m.el.addEventListener('click', function (e) { var t = e.target.closest('[data-rm-chk]'); if (t) toggle(t); });
+    m.el.addEventListener('keydown', function (e) { var t = e.target.closest && e.target.closest('[data-rm-chk]'); if (t && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); toggle(t); } });
   }
 
   // ---------- หน้าจัดการโครงการ (รายละเอียดรายโครงการ) ----------

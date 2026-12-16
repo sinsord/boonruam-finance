@@ -9,7 +9,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const out = (o: unknown) => new Response(JSON.stringify(o), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
 
 const SENSITIVE = 'เงินเดือน';
-type U = { line_user_id: string; display_name: string; picture_url: string; role: string; is_active: boolean; perms?: Record<string, Record<string, boolean>> };
+type U = { line_user_id: string; display_name: string; picture_url: string; role: string; role_name?: string; is_active: boolean; perms?: Record<string, Record<string, boolean>> };
 class Fail extends Error { code?: string; constructor(m: string, code?: string) { super(m); this.code = code; } }
 
 // ---------- ตัวช่วย ----------
@@ -23,7 +23,28 @@ const must = <T = any>(r: { data: unknown; error: { message: string } | null }):
 const bkk = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Bangkok' }).replace(' ', 'T');
 const isOwnerOrAcc = (u: U) => u.role === 'owner' || u.role === 'accountant';
 function need(u: U, roles: string[]) { if (!roles.includes(u.role)) throw new Fail('สิทธิ์ไม่พอสำหรับการทำรายการนี้'); }
-const ROLES = ['owner', 'accountant', 'staff', 'viewer'];
+// ---------- Role (เจ้าของเพิ่ม/แก้/ลบได้ที่เมนู "สิทธิ์การเข้าถึง") ----------
+type RoleDef = { id: string; name: string; desc: string };
+const DEFAULT_ROLES: RoleDef[] = [
+  { id: 'owner', name: 'เจ้าของระบบ', desc: 'เข้าถึงได้ทุกอย่าง (แก้/ลบไม่ได้)' },
+  { id: 'accountant', name: 'ฝ่ายบัญชี', desc: 'จัดการรายรับ-รายจ่ายและโครงการ' },
+  { id: 'staff', name: 'พนักงาน', desc: 'บันทึกรายจ่ายและดูข้อมูลพื้นฐาน' },
+  { id: 'viewer', name: 'ผู้ดูข้อมูล', desc: 'ดูข้อมูลอย่างเดียว' },
+];
+async function loadRoles(): Promise<RoleDef[]> {
+  const q = await db.from('app_settings').select('value').eq('key', 'roles').maybeSingle();
+  const v = q.error ? null : (q.data as { value: RoleDef[] } | null)?.value;
+  const rest = Array.isArray(v) ? v.filter((r) => r && r.id && r.id !== 'owner') : DEFAULT_ROLES.slice(1);
+  return [DEFAULT_ROLES[0], ...rest.map((r) => ({ id: String(r.id), name: String(r.name || r.id), desc: String(r.desc || '') }))];
+}
+async function saveRoles(list: RoleDef[], u: U) {
+  must(await db.from('app_settings').upsert({ key: 'roles', value: list.filter((r) => r.id !== 'owner'), updated_at: new Date().toISOString(), updated_by: u.display_name }));
+}
+async function rolesWithCounts() {
+  const roles = await loadRoles();
+  const us = must<{ role: string }[]>(await db.from('users').select('role'));
+  return roles.map((r) => ({ ...r, users: us.filter((x) => x.role === r.id).length }));
+}
 
 // ---------- สิทธิ์ตาม Role Matrix (เจ้าของแก้ได้ที่เมนู "สิทธิ์การเข้าถึง") ----------
 // เมนู → การกระทำที่มีในเมนูนั้น  (เมนู "ผู้ใช้" และ "โควต้า" เป็นของเจ้าของเท่านั้น ไม่อยู่ในตาราง)
@@ -46,18 +67,19 @@ async function loadPerms(): Promise<PermMap> {
   const q = await db.from('app_settings').select('value').eq('key', 'permissions').maybeSingle();
   const saved = (q.error ? null : (q.data as { value: PermMap } | null)?.value) || {};
   const out: PermMap = {};
-  for (const role of ROLES.slice(1)) {
+  for (const rd of (await loadRoles()).slice(1)) {
+    const role = rd.id;
     out[role] = {};
     for (const m of Object.keys(MENU_ACTS)) {
       out[role][m] = {};
-      for (const a of MENU_ACTS[m]) out[role][m][a] = (saved[role]?.[m]?.[a] ?? DEFAULT_PERMS[role][m]?.[a]) === true;
+      for (const a of MENU_ACTS[m]) out[role][m][a] = (saved[role]?.[m]?.[a] ?? DEFAULT_PERMS[role]?.[m]?.[a]) === true;
     }
   }
   return out;
 }
 const ownerPerms = () => Object.fromEntries(Object.entries(MENU_ACTS).map(([m, as]) => [m, Object.fromEntries(as.map((a) => [a, true]))]));
 function allow(u: U, menu: string, act: string) { if (u.role !== 'owner' && !u.perms?.[menu]?.[act]) throw new Fail('สิทธิ์ไม่พอสำหรับการทำรายการนี้'); }
-const publicUser = (u: U) => ({ id: u.line_user_id, name: u.display_name, picture: u.picture_url, role: u.role, perms: u.role === 'owner' ? ownerPerms() : (u.perms || {}) });
+const publicUser = (u: U) => ({ id: u.line_user_id, name: u.display_name, picture: u.picture_url, role: u.role, role_name: u.role_name || u.role, perms: u.role === 'owner' ? ownerPerms() : (u.perms || {}) });
 
 // ---------- ไฟล์แนบ (ใบเสร็จ/เอกสารโครงการ): จำกัดชนิด ขนาด และพื้นที่รวม ----------
 const IMG_MIMES: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
@@ -405,7 +427,7 @@ async function dashboard(p: Record<string, unknown>, u: U) {
 
 // ---------- ผู้ใช้ ----------
 async function setUserField(p: Record<string, unknown>, field: 'role' | 'is_active', value: unknown, u: U) {
-  if (field === 'role' && !['owner', 'accountant', 'staff', 'viewer'].includes(String(value))) throw new Fail('บทบาทไม่ถูกต้อง');
+  if (field === 'role' && !(await loadRoles()).some((r) => r.id === String(value))) throw new Fail('บทบาทไม่ถูกต้อง');
   if (p.user_id === u.line_user_id) throw new Fail('ไม่สามารถเปลี่ยนสิทธิ์/สถานะของบัญชีตัวเองได้');
   const r = must<unknown[]>(await db.from('users').update({ [field]: value }).eq('line_user_id', p.user_id).select('line_user_id'));
   if (!r.length) throw new Fail('ไม่พบผู้ใช้');
@@ -549,11 +571,47 @@ async function route(action: string, p: Record<string, unknown>, u: U): Promise<
     case 'getProjectProfit': allow(u, 'projects', 'view'); return await projectProfit(String(p.project_id));
     case 'listTransactions': allow(u, 'tx', 'view'); return await listTransactions(p, u);
     case 'getDashboard': allow(u, 'dashboard', 'view'); return await dashboard(p, u);
-    case 'getPermissions': need(u, ['owner']); return { menus: MENU_ACTS, perms: await loadPerms() };
+    case 'getPermissions': case 'listRoles': need(u, ['owner']); return { menus: MENU_ACTS, perms: await loadPerms(), roles: await rolesWithCounts() };
+    case 'saveRole': {
+      need(u, ['owner']);
+      const name = str(p.name, 40).trim(); if (!name) throw new Fail('กรุณาใส่ชื่อ Role');
+      const desc = str(p.desc, 200).trim();
+      const roles = await loadRoles();
+      let id = String(p.id || '');
+      if (roles.some((r) => r.id !== id && r.name.toLowerCase() === name.toLowerCase())) throw new Fail('มี Role ชื่อนี้อยู่แล้ว');
+      if (id) {
+        if (id === 'owner') throw new Fail('Role เจ้าของระบบแก้ไขไม่ได้');
+        const r = roles.find((x) => x.id === id); if (!r) throw new Fail('ไม่พบ Role นี้');
+        r.name = name; r.desc = desc;
+      } else { id = 'r_' + crypto.randomUUID().replace(/-/g, '').slice(0, 8); roles.push({ id, name, desc }); }
+      await saveRoles(roles, u);
+      if (p.perms || !p.id) {
+        const incoming = (p.perms || {}) as Record<string, Record<string, unknown>>;
+        const cur = await loadPerms(), next: Record<string, Record<string, boolean>> = {};
+        for (const m of Object.keys(MENU_ACTS)) { next[m] = {}; for (const a of MENU_ACTS[m]) next[m][a] = incoming[m]?.[a] === true; }
+        cur[id] = next;
+        must(await db.from('app_settings').upsert({ key: 'permissions', value: cur, updated_at: new Date().toISOString(), updated_by: u.display_name }));
+      }
+      await audit(u, p.id ? 'editrole' : 'addrole', 'role', id, (p.id ? 'แก้ไข Role ' : 'เพิ่ม Role ') + name);
+      return { id };
+    }
+    case 'deleteRole': {
+      need(u, ['owner']);
+      const id = String(p.id || '');
+      if (id === 'owner') throw new Fail('Role เจ้าของระบบลบไม่ได้');
+      const roles = await loadRoles(), r = roles.find((x) => x.id === id); if (!r) throw new Fail('ไม่พบ Role นี้');
+      const n = must<unknown[]>(await db.from('users').select('line_user_id').eq('role', id)).length;
+      if (n > 0) throw new Fail('ลบ Role “' + r.name + '” ไม่ได้ เพราะยังมีผู้ใช้ ' + n + ' คนใช้งานอยู่ — ย้ายผู้ใช้เหล่านั้นไป Role อื่นก่อน');
+      await saveRoles(roles.filter((x) => x.id !== id), u);
+      const cur = await loadPerms(); // โหลดหลังลบ Role แล้ว จึงไม่มีสิทธิ์ของ Role นี้
+      must(await db.from('app_settings').upsert({ key: 'permissions', value: cur, updated_at: new Date().toISOString(), updated_by: u.display_name }));
+      await audit(u, 'delrole', 'role', id, 'ลบ Role ' + r.name);
+      return { id };
+    }
     case 'savePermissions': {
       need(u, ['owner']);
       const role = String(p.role);
-      if (!ROLES.slice(1).includes(role)) throw new Fail('บทบาทนี้แก้สิทธิ์ไม่ได้');
+      if (!(await loadRoles()).slice(1).some((r) => r.id === role)) throw new Fail('บทบาทนี้แก้สิทธิ์ไม่ได้');
       const incoming = (p.perms || {}) as Record<string, Record<string, unknown>>;
       const cur = await loadPerms(), next: Record<string, Record<string, boolean>> = {};
       for (const m of Object.keys(MENU_ACTS)) { next[m] = {}; for (const a of MENU_ACTS[m]) next[m][a] = incoming[m]?.[a] === true; }
@@ -565,7 +623,7 @@ async function route(action: string, p: Record<string, unknown>, u: U): Promise<
     case 'addUser': {
       need(u, ['owner']);
       const full = str(p.full_name, 120).trim(); if (!full) throw new Fail('กรุณาใส่ชื่อ-นามสกุล');
-      if (!ROLES.includes(String(p.role))) throw new Fail('บทบาทไม่ถูกต้อง');
+      if (!(await loadRoles()).some((r) => r.id === String(p.role))) throw new Fail('บทบาทไม่ถูกต้อง');
       const id = 'inv_' + crypto.randomUUID().replace(/-/g, '').slice(0, 10), token = crypto.randomUUID().replace(/-/g, '');
       const expires = new Date(Date.now() + 7 * 86400000).toISOString();
       must(await db.from('users').insert({ line_user_id: id, display_name: str(p.display_name, 120).trim() || full, role: p.role, is_active: true, full_name: full, phone: str(p.phone, 40), note: str(p.note, 300), invite_token: token, invite_expires: expires }));
@@ -644,6 +702,7 @@ Deno.serve(async (req) => {
     const user = await resolveUser(line, invite);
     if (!user) return out({ ok: false, code: 'PENDING', error: 'บัญชีนี้ยังไม่ได้รับสิทธิ์ กรุณาแจ้งเจ้าของระบบให้เปิดใช้งาน' });
     if (user.role !== 'owner') user.perms = (await loadPerms())[user.role];
+    user.role_name = ((await loadRoles()).find((r) => r.id === user.role) || { name: user.role }).name;
     return out({ ok: true, me: publicUser(user), data: await route(action, payload, user) });
   } catch (e) {
     if (!(e instanceof Fail)) console.error(e);
