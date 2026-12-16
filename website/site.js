@@ -96,7 +96,7 @@
   var IC = { pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>', tel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>', chat: '<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' };
 
   function chrome(c, page) {
-    var nav = [['index.html', 'หน้าแรก', 'home'], ['services.html', 'บริการ', 'services'], ['about.html', 'เกี่ยวกับเรา', 'about'], ['index.html#works', 'ผลงาน', ''], ['contact.html', 'ติดต่อ', 'contact']];
+    var nav = [['index.html', 'หน้าแรก', 'home'], ['services.html', 'บริการ', 'services'], ['about.html', 'เกี่ยวกับเรา', 'about'], ['index.html#works', 'ผลงาน', '']];
     set('site-header', '<div class="wrap"><a class="logo" href="index.html">' + LOGO + '<span><b>บุญรวมการช่าง</b><small>BOONRUAM KRANCHANG CO.,LTD.</small></span></a><nav class="menu" aria-label="เมนูหลัก">' +
       nav.map(function (n) { return '<a class="nav-a' + (n[2] === page ? ' on' : '') + '" href="' + n[0] + '">' + n[1] + '</a>'; }).join('') + '<a class="btn" href="contact.html">ติดต่อเรา</a></nav></div>');
     var k = c.contact;
@@ -201,7 +201,7 @@
     var mapSrc = map || ('https://maps.google.com/maps?q=' + encodeURIComponent(q) + '&hl=th&z=16&output=embed');
     var mapLink = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
     set('info', row('pin', 'ที่อยู่', k.address) + row('tel', 'โทรศัพท์', k.phone) + row('chat', 'LINE', k.line) + row('mail', 'อีเมล', k.email) + row('clock', 'เวลาทำการ', k.hours) +
-      '<div class="card map"><iframe src="' + esc(mapSrc) + '" title="แผนที่ บริษัท บุญรวมการช่าง" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><a class="maplink" href="' + esc(mapLink) + '" target="_blank" rel="noopener">เปิดใน Google Maps →</a></div>');
+      '<div class="card map"><iframe src="' + esc(mapSrc) + '" title="แผนที่ บริษัท บุญรวมการช่าง" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe><div class="map-act"><a class="map-btn" href="' + esc(mapLink) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>เปิดใน Google Maps<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a></div></div>');
     var lh = $('line-hint'); if (lh) lh.style.display = k.line ? '' : 'none';
     var f = $('cform');
     if (!f) return;
