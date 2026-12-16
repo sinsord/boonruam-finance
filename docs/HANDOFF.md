@@ -87,3 +87,9 @@
 - หน้า audit/usage/import ยังไม่ได้ตรวจ UI บนมือถือ; ปุ่มไอคอนนอกหน้า Role (รายการ CMS/ผู้ใช้) ยังเป็นไอคอนล้วน
 - ข้อมูลติดต่อ/เกี่ยวกับเรา/FAQ ที่ผู้ใช้เขียนเองยังมีข้อความที่ยืนยันไม่ได้
 - ทำงานบนเครื่องอื่น: อ่านไฟล์นี้ + `docs/DEPLOYMENT.md`; Edge Function deploy ทำได้ทั้งแดชบอร์ดและ Supabase MCP
+
+## กันโปรเจกต์ Supabase ถูกพัก (Free plan พักเมื่อไม่มีการใช้งาน 7 วัน)
+- ตั้ง **Cloudflare Worker `boonruam-keepalive`** (บัญชี Cloudflare ของเจ้าของ) มี cron `0 3 */2 * *` (UTC, วันที่คี่ของเดือน) ยิง `getSiteContent` ของ Edge Function ทั้ง dev (`semgbxlryrhozbrqnsvs`) และ prod (`ixyuirsuhxvceqfewntg`) — ฟังก์ชันนี้ query ตาราง `site_content` จริง จึงแตะฐานข้อมูล
+- **ไม่ได้ใช้ GitHub Actions**: cron ของ Actions รันเฉพาะไฟล์บน default branch (`main` = production เดิม ห้ามแตะ) และ repo สาธารณะจะถูกปิด schedule เองถ้า 60 วันไม่มี commit
+- ยังไม่มีหลักฐานว่า Supabase นับการเรียกนี้เป็น "activity" 100% — ให้เช็กในแดชบอร์ดว่าโปรเจกต์ไม่ถูก pause หลังผ่านไป >7 วัน; ถ้ายังถูกพัก ให้ลองยิงแบบ query ตรง (PostgREST) หรืออัปเกรด Pro
+- Worker ไม่ได้เปิด URL สาธารณะ (รันเฉพาะตาม cron); ดู log ได้ที่ Cloudflare → Workers → boonruam-keepalive
