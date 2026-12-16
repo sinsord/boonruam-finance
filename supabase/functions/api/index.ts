@@ -9,6 +9,12 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const out = (o: unknown) => new Response(JSON.stringify(o), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' } });
 
 const SENSITIVE = 'เงินเดือน';
+// เพดานจำนวนข้อมูลสูงสุดของแต่ละรายการ (ให้ตรงกับ LIMITS ในหน้าแอป)
+const LIMITS = { users: 50, roles: 20, projects: 500, transactions: 20000 };
+async function capCheck(table: string, max: number, label: string, adding = 1) {
+  const { count } = await db.from(table).select('*', { count: 'exact', head: true });
+  if ((count || 0) + adding > max) throw new Fail('เพิ่ม' + label + 'ไม่ได้ — เต็มจำนวนสูงสุดแล้ว (' + max.toLocaleString('en-US') + ' รายการ) กรุณาลบรายการเก่าที่ไม่ใช้ก่อน');
+}
 type U = { line_user_id: string; display_name: string; picture_url: string; role: string; role_name?: string; is_active: boolean; perms?: Record<string, Record<string, boolean>> };
 class Fail extends Error { code?: string; constructor(m: string, code?: string) { super(m); this.code = code; } }
 
@@ -206,6 +212,7 @@ async function addTransaction(p: Record<string, unknown>, u: U) {
   if (p.type !== 'income' && p.type !== 'expense') throw new Fail('ประเภทไม่ถูกต้อง');
   const date = dateOrNull(p.date); if (!date) throw new Fail('วันที่ไม่ถูกต้อง');
   if (!isOwnerOrAcc(u) && str(p.category) === SENSITIVE) throw new Fail('สิทธิ์ไม่พอสำหรับการทำรายการนี้');
+  await capCheck('transactions', LIMITS.transactions, 'รายการรับ-จ่าย');
   const id = uid('tx');
   const receipt_path = p.receipt ? await storeFile('receipts/' + id, p.receipt, RECEIPT_MIMES, MAX_RECEIPT) : '';
   const ins = await db.from('transactions').insert({ id, date, type: p.type, category: str(p.category, 120), amount: num(p.amount), description: str(p.description, 1000), project_id: p.project_id || null, receipt_url: str(p.receipt_url, 1000), receipt_path, created_by: u.display_name });
@@ -244,6 +251,7 @@ async function importTransactions(p: Record<string, unknown>, u: U) {
   if (!isOwnerOrAcc(u)) p = { ...p, rows: ((p.rows as Record<string, unknown>[]) || []).filter((r) => r.category !== SENSITIVE && r.type !== 'income') };
   const rows = ((p.rows as Record<string, unknown>[]) || []).filter((r) => dateOrNull(r.date) && r.amount);
   if (rows.length > 2000) throw new Fail('นำเข้าได้ครั้งละไม่เกิน 2,000 แถว');
+  if (rows.length) await capCheck('transactions', LIMITS.transactions, 'รายการรับ-จ่าย', rows.length);
   const batch = uid('imp');
   if (rows.length) must(await db.from('transactions').insert(rows.map((r) => ({
     id: uid('tx'), date: dateOrNull(r.date), type: r.type === 'income' ? 'income' : 'expense', category: str(r.category || 'อื่นๆ', 120), amount: num(r.amount),
@@ -300,6 +308,7 @@ async function autoStatus(projectId: string, u: { display_name: string }) {
 async function addProject(p: Record<string, unknown>, u: U) {
   allow(u, 'projects', 'add');
   if (!str(p.name).trim()) throw new Fail('กรุณาใส่ชื่องาน');
+  await capCheck('projects', LIMITS.projects, 'โครงการ');
   const id = uid('prj');
   const mode = p.status_mode === 'manual' ? 'manual' : 'auto';
   must(await db.from('projects').insert({ id, status_mode: mode, name: str(p.name, 200), customer: str(p.customer, 200), po_number: str(p.po_number, 100), contract_value: num(p.contract_value), status: mode === 'manual' ? str(p.status || 'รอดำเนินการ', 50) : 'รอดำเนินการ', onsite_start_date: dateOrNull(p.onsite_start_date), end_date: dateOrNull(p.end_date), start_date: dateOrNull(p.start_date), note: str(p.note, 1000), po_file_url: str(p.po_file_url, 1000), created_by: u.display_name }));
@@ -583,7 +592,7 @@ async function route(action: string, p: Record<string, unknown>, u: U): Promise<
         if (id === 'owner') throw new Fail('Role เจ้าของระบบแก้ไขไม่ได้');
         const r = roles.find((x) => x.id === id); if (!r) throw new Fail('ไม่พบ Role นี้');
         r.name = name; r.desc = desc;
-      } else { id = 'r_' + crypto.randomUUID().replace(/-/g, '').slice(0, 8); roles.push({ id, name, desc }); }
+      } else { if (roles.length - 1 >= LIMITS.roles) throw new Fail('เพิ่ม Role ไม่ได้ — เต็มจำนวนสูงสุดแล้ว (' + LIMITS.roles + ' Role)'); id = 'r_' + crypto.randomUUID().replace(/-/g, '').slice(0, 8); roles.push({ id, name, desc }); }
       await saveRoles(roles, u);
       if (p.perms || !p.id) {
         const incoming = (p.perms || {}) as Record<string, Record<string, unknown>>;
@@ -624,6 +633,7 @@ async function route(action: string, p: Record<string, unknown>, u: U): Promise<
       need(u, ['owner']);
       const full = str(p.full_name, 120).trim(); if (!full) throw new Fail('กรุณาใส่ชื่อ-นามสกุล');
       if (!(await loadRoles()).some((r) => r.id === String(p.role))) throw new Fail('บทบาทไม่ถูกต้อง');
+      await capCheck('users', LIMITS.users, 'ผู้ใช้');
       const id = 'inv_' + crypto.randomUUID().replace(/-/g, '').slice(0, 10), token = crypto.randomUUID().replace(/-/g, '');
       const expires = new Date(Date.now() + 7 * 86400000).toISOString();
       must(await db.from('users').insert({ line_user_id: id, display_name: str(p.display_name, 120).trim() || full, role: p.role, is_active: true, full_name: full, phone: str(p.phone, 40), note: str(p.note, 300), invite_token: token, invite_expires: expires }));

@@ -165,3 +165,10 @@ form.f h2 { font-size: 22px; }
 .gal.g3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; } .gal.g3 img:first-child { grid-row: 1 / 3; }
 .gal.g4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
 .ph .gal { border-radius: inherit; overflow: hidden; }
+
+/* ปุ่มเปลี่ยนหน้า (แสดงเมื่อรายการที่เปิดแสดงเกินจำนวนต่อหน้า) */
+.pg { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 22px 0 0; }
+.pg button { min-width: 40px; height: 40px; border: 1px solid #d8e0ea; background: #fff; color: inherit; border-radius: 10px; font: inherit; cursor: pointer; }
+.pg button.on { background: #1E3A5F; border-color: #1E3A5F; color: #fff; }
+.pg button:disabled { opacity: .4; cursor: not-allowed; }
+.pg button:focus-visible { outline: 2px solid #2E6BB8; outline-offset: 2px; }

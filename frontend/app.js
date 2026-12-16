@@ -403,7 +403,7 @@
       if (S.txPage > pages) S.txPage = pages;
       var from = (S.txPage - 1) * TX_PAGE, shown = rows.slice(from, from + TX_PAGE);
       var sub = document.getElementById('tx-sub');
-      if (sub) sub.innerHTML = 'ทั้งหมด ' + rows.length + ' รายการ · รายรับ <b class="income">฿' + money0(inc) + '</b> · รายจ่าย <b class="expense">฿' + money0(exp) + '</b>';
+      if (sub) sub.innerHTML = 'ทั้งหมด ' + rows.length + ' รายการ (สูงสุด ' + LIMITS.transactions.toLocaleString('th-TH') + ')  · รายรับ <b class="income">฿' + money0(inc) + '</b> · รายจ่าย <b class="expense">฿' + money0(exp) + '</b>';
       var pg = '';
       if (rows.length > TX_PAGE) {
         pg = '<div class="pager"><span class="muted sm">แสดง ' + (from + 1) + '–' + (from + shown.length) + ' จาก ' + rows.length + ' รายการ</span><div class="pager-b">' +
@@ -419,6 +419,51 @@
   }
 
   // ---------- ฟอร์มรายการ ----------
+  // ---------- ตรวจฟอร์มเอง (ไม่ใช้ข้อความของเบราว์เซอร์) ----------
+  function fvLabel(el) { var f = el.closest('.field'), l = f && f.querySelector('label'); return l ? l.textContent.replace(/\*/g, '').replace(/\(.*?\)/g, '').replace(/ⓘ/g, '').trim() : 'ข้อมูลนี้'; }
+  function fvClear(el) { var f = el.closest && el.closest('.field'); if (!f) return; f.classList.remove('has-err'); var m = f.querySelector('.fv-err'); if (m) m.remove(); }
+  function fvSet(el, msg) { var f = el.closest('.field') || el.parentNode; fvClear(el); f.classList.add('has-err'); var d = document.createElement('div'); d.className = 'fv-err'; d.setAttribute('role', 'alert'); d.textContent = msg; f.appendChild(d); }
+  function fvEnhance(form) {
+    form.setAttribute('novalidate', '');
+    Array.prototype.forEach.call(form.querySelectorAll('[required]'), function (el) {
+      var f = el.closest('.field'), l = f && f.querySelector('label');
+      if (l && l.textContent.indexOf('*') < 0) l.insertAdjacentHTML('beforeend', ' <span class="req">*</span>');
+    });
+    if (!form._fv) { form._fv = 1; form.addEventListener('input', function (e) { fvClear(e.target); }); form.addEventListener('change', function (e) { fvClear(e.target); }); }
+  }
+  function fvCheck(form) {
+    var first = null;
+    Array.prototype.forEach.call(form.querySelectorAll('input,select,textarea'), function (el) {
+      if (el.disabled || el.type === 'hidden' || el.type === 'radio' || el.type === 'checkbox' || el.type === 'file' || el.offsetParent === null) return;
+      var v = String(el.value || '').trim(), L = fvLabel(el), msg = '';
+      if (el.required && !v) msg = (el.tagName === 'SELECT' ? 'กรุณาเลือก' : 'กรุณากรอก') + L;
+      else if (v && el.type === 'number') {
+        var n = Number(v), mn = el.getAttribute('min');
+        if (isNaN(n)) msg = L + 'ต้องเป็นตัวเลข';
+        else if (mn !== null && mn !== '' && n < Number(mn)) msg = (Number(mn) > 0 && Number(mn) < 1) ? L + 'ต้องมากกว่า 0' : L + 'ต้องไม่น้อยกว่า ' + mn;
+      } else if (v && el.type === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) msg = 'รูปแบบอีเมลไม่ถูกต้อง';
+      if (msg) { fvSet(el, msg); if (!first) first = el; } else fvClear(el);
+    });
+    if (first) { first.focus(); return false; }
+    return true;
+  }
+  // ---------- แบ่งหน้า (Pagination) และเพดานจำนวนข้อมูล ----------
+  var LIMITS = { users: 50, roles: 20, projects: 500, transactions: 20000 };
+  var PG = {}, PG_RE = {};
+  function pgGet(kind, total, size) {
+    var pages = Math.max(1, Math.ceil(total / size)), p = Math.min(Math.max(1, PG[kind] || 1), pages);
+    PG[kind] = p; return { page: p, pages: pages, from: (p - 1) * size, to: Math.min(total, p * size) };
+  }
+  function pgHtml(kind, total, size) {
+    if (total <= size) return '';
+    var g = pgGet(kind, total, size), pg = '<div class="pager"><span class="muted sm">แสดง ' + (g.from + 1) + '–' + g.to + ' จาก ' + total + ' รายการ</span><div class="pager-b">' +
+      '<button type="button" data-pg="' + kind + '|' + (g.page - 1) + '"' + (g.page <= 1 ? ' disabled' : '') + ' aria-label="ก่อนหน้า">‹</button>';
+    for (var i = 1; i <= g.pages; i++) {
+      if (g.pages > 7 && i !== 1 && i !== g.pages && Math.abs(i - g.page) > 1) { if (i === 2 || i === g.pages - 1) pg += '<span class="muted">…</span>'; continue; }
+      pg += '<button type="button" data-pg="' + kind + '|' + i + '"' + (i === g.page ? ' class="on"' : '') + '>' + i + '</button>';
+    }
+    return pg + '<button type="button" data-pg="' + kind + '|' + (g.page + 1) + '"' + (g.page >= g.pages ? ' disabled' : '') + ' aria-label="ถัดไป">›</button></div></div>';
+  }
   function modal(title, bodyHtml, onSave, saveLabel) {
     var bg = document.createElement('div');
     bg.className = 'modal-bg';
@@ -429,9 +474,11 @@
     function close() { bg.remove(); }
     bg.addEventListener('click', function (e) { if (e.target === bg || e.target.hasAttribute('data-close')) close(); });
     var form = bg.querySelector('#m-form');
+    fvEnhance(form);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!onSave) return;
+      if (!fvCheck(form)) return;
       var btn = form.querySelector('button[type=submit]'), lbl = btn.textContent;
       btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
       function back() { btn.disabled = false; btn.textContent = lbl; }
@@ -564,11 +611,16 @@
   }
   function money0(v) { return num(v).toLocaleString('th-TH', { maximumFractionDigits: 0 }); }
   function paintProjList() {
-    var list = filteredProjects();
+    var list = filteredProjects(), PJ_PAGE = 10, sig = (S.pq || '') + '|' + (S.pst || '');
+    if (PG._pj !== sig) { PG._pj = sig; PG.projects = 1; }
+    PG_RE.projects = paintProjList;
+    var gp = pgGet('projects', list.length, PJ_PAGE), pgh = pgHtml('projects', list.length, PJ_PAGE), all = list;
+    list = list.slice(gp.from, gp.to);
     var t = document.getElementById('pj-rows'), c = document.getElementById('pj-cards'), n = document.getElementById('pj-count');
     if (t) t.innerHTML = projRowsHtml(list);
-    if (c) c.innerHTML = projCardsHtml(list);
-    if (n) n.textContent = 'แสดง ' + list.length + ' จาก ' + S.projects.length + ' โครงการ · กดชื่อโครงการเพื่อเปิดรายละเอียด';
+    if (c) c.innerHTML = projCardsHtml(list) + (pgh ? '<div class="card" style="padding:0">' + pgh + '</div>' : '');
+    if (n) n.innerHTML = '<span>พบ ' + all.length + ' จาก ' + S.projects.length + ' / ' + LIMITS.projects + ' โครงการ · กดชื่อโครงการเพื่อเปิดรายละเอียด</span>';
+    var pw = document.getElementById('pj-pg'); if (pw) pw.innerHTML = pgh;
   }
   function viewProjects() {
     return Promise.all([api('listProjects'), api('listProjectMembers', {}).catch(function () { return null; })]).then(function (r) {
@@ -594,7 +646,7 @@
         '<div class="field" style="min-width:170px"><label>สถานะ</label><select id="pj-st">' + stOpts + '</select></div>' +
         '<div class="actions" style="margin-left:auto">' + (can('projects', 'export') ? '<button class="btn" data-pjl-export>⬇ Export Excel</button>' : '') + (can('projects', 'add') ? '<button class="btn primary" id="btn-add-proj">+ เพิ่มโครงการ</button>' : '') + '</div></div>' +
         '<div class="card pj-desktop" style="padding:4px 4px 0"><div class="table-wrap"><table style="min-width:980px"><thead><tr><th>โครงการ / ลูกค้า</th><th>เลขที่ PO</th><th class="right">มูลค่างาน</th><th>ซื้อของ/ต้นทุน (ใช้งบ)</th><th class="right">กำไร</th><th class="right">Margin</th><th>ทีมงาน</th><th>สถานะ</th></tr></thead><tbody id="pj-rows"></tbody></table></div>' +
-        '<div id="pj-count" class="muted sm" style="padding:14px 18px;border-top:1px solid #f3f5f9"></div></div>' +
+        '<div id="pj-count" class="muted sm" style="padding:14px 18px;border-top:1px solid #f3f5f9"></div><div id="pj-pg"></div></div>' +
         '<div class="pj-mobile" id="pj-cards"></div>';
       paintProjList();
     });
@@ -921,6 +973,9 @@
   function viewAudit() {
     return api('listAudit').then(function (rows) {
       rows = (rows || []).slice().sort(function (a, b) { return String(b.timestamp).localeCompare(String(a.timestamp)); });
+      var AUDIT_PAGE = 30, ag = pgGet('audit', rows.length, AUDIT_PAGE), auditTotal = rows.length;
+      PG_RE.audit = function () { viewAudit().catch(handleErr); };
+      rows = rows.slice(ag.from, ag.to);
       var groups = [], idx = {};
       rows.forEach(function (r) {
         var k = String(r.timestamp).slice(0, 10);
@@ -935,7 +990,7 @@
             '<div class="log-b"><div><b>' + esc(r.user) + '</b> <span class="act ' + actCls(r.action) + '">' + esc(r.action) + '</span></div>' +
             '<div class="muted sm">' + esc((r.entity || '') + ' ' + (r.entity_id || '')) + (d ? ' · ' + esc(d) : '') + '</div></div><span class="muted sm">' + hh + '</span></div>';
         }).join('') + '</div>';
-      }).join('') : '<div class="card empty">ยังไม่มีประวัติ</div>';
+      }).join('') + '<div class="card" style="padding:0">' + pgHtml('audit', auditTotal, AUDIT_PAGE) + '</div>' : '<div class="card empty">ยังไม่มีประวัติ</div>';
     });
   }
   var ROLE_CLS = { owner: 'r-owner', accountant: 'r-acc', staff: 'r-emp', viewer: 'r-view' };
@@ -957,7 +1012,10 @@
       UM = {};
       var act = 0, pend = 0, off = 0;
       users.forEach(function (u) { UM[u.id] = u; if (!u.linked) pend++; else if (u.active) act++; else off++; });
-      var body = users.map(function (u, i) {
+      var USER_PAGE = 10, ug = pgGet('users', users.length, USER_PAGE);
+      PG_RE.users = function () { viewUsers().catch(handleErr); };
+      var body = users.slice(ug.from, ug.to).map(function (u0, i0) {
+        var u = u0, i = i0 + ug.from;
         var self = S.me && String(S.me.id) === String(u.id), on = u.active === true;
         var opts = Object.keys(ROLE_TH).map(function (r) { return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + esc(ROLE_TH[r]) + '</option>'; }).join('');
         var ini = esc(String(u.full_name || u.name || '?').charAt(0));
@@ -969,18 +1027,18 @@
         if (!u.linked) {
           st = '<div class="stat-line"><span class="stat s-pending"><span class="dot"></span>รอผูก LINE</span> ' + (u.invite_expired ?
             '<span class="muted xs">ลิงก์หมดอายุ</span> <button class="btn small" data-u-regen="' + esc(u.id) + '">สร้างลิงก์ใหม่</button>' :
-            '<button class="btn small line-btn" data-u-line="' + esc(u.id) + '">ส่งลิงก์</button> <button class="btn small" data-u-copy="' + esc(u.id) + '">คัดลอกลิงก์</button>') + '</div>';
+            '<button class="btn small" data-u-copy="' + esc(u.id) + '">คัดลอกลิงก์</button>') + '</div>';
         } else st = on ? '<span class="stat s-active"><span class="dot"></span>ใช้งานอยู่</span>' : '<span class="stat s-off"><span class="dot"></span>ปิดใช้งาน</span>';
         return '<tr' + (!u.linked ? ' style="background:#fffdf7"' : '') + '><td class="u-td"><div class="u-cell">' + pic + '<div><div><b>' + esc(u.full_name || u.name) + '</b>' + (u.full_name && u.name && u.name !== u.full_name ? ' <span class="muted xs">(' + esc(u.name) + ')</span>' : '') + '</div><div class="muted xs">' + sub + '</div></div></div></td>' +
           '<td data-l="บทบาท"><select class="role-sel ' + (ROLE_CLS[u.role] || 'r-view') + '" data-user-role="' + esc(u.id) + '" aria-label="บทบาท"' + (self ? ' disabled' : '') + '>' + opts + '</select></td><td data-l="สถานะ">' + st + '</td>' +
           '<td data-l="เปิดใช้งาน"><label class="switch"><input type="checkbox" data-user-active="' + esc(u.id) + '"' + (on ? ' checked' : '') + (self ? ' disabled' : '') + ' aria-label="เปิดใช้งาน"><span class="knob"></span></label></td>' +
           '<td class="right">' + (!u.linked ? '<button class="icon-btn danger" aria-label="ลบบัญชี" data-u-del="' + esc(u.id) + '">🗑</button>' : '') + '</td></tr>';
       }).join('');
-      setHead(users.length + ' บัญชี');
+      setHead(users.length + ' / ' + LIMITS.users + ' บัญชี');
       main().innerHTML = '<div class="page-head"><div class="stat-row" style="margin:0"><span class="stat s-active"><span class="dot"></span>ใช้งานอยู่ ' + act + '</span><span class="stat s-pending"><span class="dot"></span>รอผูก LINE ' + pend + '</span><span class="stat s-off"><span class="dot"></span>ปิดใช้งาน ' + off + '</span></div>' +
         '<div class="actions"><button class="btn" data-nav-go="roles">▦ สิทธิ์การเข้าถึง</button><button class="btn primary" data-u-add>+ เพิ่มผู้ใช้</button></div></div>' +
         '<div class="card" style="padding:4px 4px 0">' +
-        (users.length ? '<div class="table-wrap"><table class="dt cardify"><thead><tr><th>ผู้ใช้</th><th>บทบาท</th><th>สถานะการเข้าถึง</th><th>เปิดใช้งาน</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">ไม่มีผู้ใช้</div>') + '</div>' +
+        (users.length ? '<div class="table-wrap"><table class="dt cardify"><thead><tr><th>ผู้ใช้</th><th>บทบาท</th><th>สถานะการเข้าถึง</th><th>เปิดใช้งาน</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>' + pgHtml('users', users.length, USER_PAGE) : '<div class="empty">ไม่มีผู้ใช้</div>') + '</div>' +
         '<div class="note-box"><b>สถานะการเข้าถึง</b> บอกว่าตอนนี้ผู้ใช้เข้าระบบได้ไหม — <b>ใช้งานอยู่</b> ผูก LINE แล้วใช้ได้เลย · <b>รอผูก LINE</b> สร้างบัญชีไว้ก่อนแล้ว กด “ส่งลิงก์” ให้เขาเปิดเพื่อผูกบัญชี (ลิงก์ใช้ได้ครั้งเดียว หมดอายุใน 7 วัน) · <b>ปิดใช้งาน</b> ระงับชั่วคราวโดยไม่ลบบัญชี — คนที่เข้าสู่ระบบด้วย LINE เองโดยไม่มีลิงก์จะอยู่สถานะนี้ จนกว่าคุณจะเปิดสวิตช์</div>';
       main().onclick = function (e) {
         var t = e.target.closest('[data-u-add],[data-u-copy],[data-u-line],[data-u-regen],[data-u-del]');
@@ -1000,25 +1058,26 @@
     function opt(v, t, s, on) { return '<label class="opt' + (on ? ' sel' : '') + '"><input type="radio" name="sendvia" value="' + v + '"' + (on ? ' checked' : '') + '><div><div class="opt-t">' + t + '</div><div class="muted xs">' + s + '</div></div></label>'; }
     var m = modal('สร้างบัญชีผู้ใช้ใหม่',
       '<p class="muted sm" style="margin-top:-4px">กรอกข้อมูลเพื่อสร้างบัญชีก่อน แล้วค่อยส่งลิงก์ให้ผูก LINE ภายหลัง</p><div class="form-grid">' +
-      '<div class="field"><label>ชื่อ-นามสกุล <span style="color:#DC2626">*</span></label><input name="full_name" required placeholder="เช่น สมชาย ใจดี"></div>' +
+      '<div class="field"><label>ชื่อ-นามสกุล</label><input name="full_name" required placeholder="เช่น สมชาย ใจดี"></div>' +
       '<div class="field"><label>ชื่อที่แสดง</label><input name="display_name" placeholder="เช่น ช่างสมชาย"></div>' +
-      '<div class="field"><label>บทบาท <span style="color:#DC2626">*</span></label><select name="role">' + roleOpts + '</select><div class="hint">กำหนดสิทธิ์ตามตาราง Role Matrix</div></div>' +
+      '<div class="field"><label>บทบาท</label><select name="role" required>' + roleOpts + '</select><div class="hint">กำหนดสิทธิ์ได้ที่เมนู “สิทธิ์การเข้าถึง”</div></div>' +
       '<div class="field"><label>เบอร์โทร (ไว้ส่งลิงก์ทาง SMS)</label><input name="phone" inputmode="tel" placeholder="08x-xxx-xxxx"></div>' +
-      '<div class="field full"><label>วิธีส่งลิงก์ผูกบัญชี LINE</label><div class="opt-row">' + opt('line', 'ส่งทาง LINE', 'ส่งเข้ากลุ่ม/แชทบริษัท', true) + opt('copy', 'คัดลอกลิงก์', 'ส่งเองทางช่องอื่น') + opt('sms', 'ส่ง SMS', 'ใช้เบอร์ด้านบน') + '</div></div>' +
+      '<div class="field full"><label>วิธีส่งลิงก์ผูกบัญชี LINE</label><div class="opt-row">' + opt('copy', 'คัดลอกลิงก์', 'ส่งเองทางช่องทางที่สะดวก', true) + opt('sms', 'ส่ง SMS', 'ใช้เบอร์โทรด้านบน') + '</div></div>' +
       '<div class="field full"><label>หมายเหตุ</label><textarea name="note" rows="2" placeholder="เช่น ช่างเชื่อมประจำไซต์"></textarea></div></div>' +
       '<div class="note-box" style="margin:12px 0 0">ระบบจะสร้างบัญชีทันทีในสถานะ <b>“รอผูก LINE”</b> พร้อมลิงก์เฉพาะคน เมื่อเปิดลิงก์แล้วเข้าสู่ระบบด้วย LINE บัญชีจะเปลี่ยนเป็น <b>“ใช้งานอยู่”</b> อัตโนมัติ ลิงก์ใช้ได้ครั้งเดียว หมดอายุใน 7 วัน (สร้างใหม่ได้)</div>',
       function (form) {
-        var v = formVals(form), via = (form.querySelector('[name=sendvia]:checked') || {}).value || 'line';
-        if (!v.full_name.trim()) { toast('กรุณาใส่ชื่อ-นามสกุล', true); return false; }
+        var v = formVals(form), via = (form.querySelector('[name=sendvia]:checked') || {}).value || 'copy';
+        if (via === 'sms' && !v.phone.trim()) { fvSet(form.querySelector('[name=phone]'), 'กรุณากรอกเบอร์โทรเพื่อส่งลิงก์ทาง SMS'); form.querySelector('[name=phone]').focus(); return false; }
+        if (v.phone.trim() && !/^[0-9+\-\s()]{7,20}$/.test(v.phone.trim())) { fvSet(form.querySelector('[name=phone]'), 'เบอร์โทรไม่ถูกต้อง (ตัวเลข 7–20 หลัก)'); return false; }
+        if ((LIMITS.users) && Object.keys(UM).length >= LIMITS.users) { toast('เพิ่มผู้ใช้ได้สูงสุด ' + LIMITS.users + ' บัญชี', true); return false; }
         return api('addUser', { full_name: v.full_name, display_name: v.display_name, role: v.role, phone: v.phone, note: v.note }).then(function (r) {
           var url = inviteUrl(r.token), nm = v.full_name.trim();
           go('users');
           var sms = v.phone ? 'sms:' + v.phone.replace(/[^0-9+]/g, '') + '?&body=' + encodeURIComponent('เปิดลิงก์เพื่อผูกบัญชี LINE เข้าระบบการเงิน บุญรวมการช่าง ' + url) : '';
           var r2 = modal('สร้างบัญชีแล้ว — ส่งลิงก์ให้ ' + nm,
             '<p class="muted sm">ส่งลิงก์นี้ให้เจ้าของบัญชีเปิดในมือถือที่มี LINE (ใช้ได้ครั้งเดียว ภายใน 7 วัน)</p><input id="inv-url" readonly value="' + esc(url) + '" style="width:100%">' +
-            '<div class="actions" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn' + (via === 'line' ? ' line-btn' : '') + '" id="inv-line">ส่งทาง LINE</button><button type="button" class="btn' + (via === 'copy' ? ' primary' : '') + '" id="inv-copy">คัดลอกลิงก์</button>' +
+            '<div class="actions" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn' + (via !== 'sms' ? ' primary' : '') + '" id="inv-copy">คัดลอกลิงก์</button>' +
             (sms ? '<a class="btn' + (via === 'sms' ? ' primary' : '') + '" href="' + esc(sms) + '">ส่ง SMS</a>' : '') + '</div>', null);
-          r2.el.querySelector('#inv-line').onclick = function () { shareLine(url, nm); };
           r2.el.querySelector('#inv-copy').onclick = function () { copyText(url); };
         });
       }, 'สร้างบัญชีและสร้างลิงก์');
@@ -1034,6 +1093,7 @@
   var RM = null;
   // ชื่อ Role ที่เจ้าของตั้งเองมาจากเซิร์ฟเวอร์ — เก็บไว้ใน ROLE_TH ให้ทุกหน้าใช้ร่วมกัน
   function syncRoles(list) {
+    if (!list || !list.length) return;
     Object.keys(ROLE_TH).forEach(function (k) { delete ROLE_TH[k]; });
     (list || []).forEach(function (r) { ROLE_TH[r.id] = r.name; });
   }
@@ -1093,13 +1153,13 @@
     if (id && !r) return;
     var perms = JSON.parse(JSON.stringify(r ? (RM.perms[id] || {}) : {}));
     var m = modal(r ? 'แก้ไข Role' : 'เพิ่ม Role',
-      '<div class="field full"><label>ชื่อ Role <span style="color:#DC2626">*</span></label><input name="name" maxlength="40" required placeholder="เช่น หัวหน้าช่าง" value="' + esc(r ? r.name : '') + '"></div>' +
+      '<div class="field full"><label>ชื่อ Role</label><input name="name" maxlength="40" required placeholder="เช่น หัวหน้าช่าง" value="' + esc(r ? r.name : '') + '"></div>' +
       '<div class="field full"><label>รายละเอียด (ไม่บังคับ)</label><input name="desc" maxlength="200" placeholder="เช่น ดูโครงการและอัปโหลดรูปหน้างาน" value="' + esc(r ? r.desc : '') + '"></div>' +
       '<div class="field full"><label>สิทธิ์การเข้าถึง</label><div id="rm-mx">' + rolePermTable(perms) + '</div>' +
       '<div class="hint">คลิกช่อง (หรือกด Space/Enter) เพื่อเปิด/ปิดสิทธิ์ · ปิด “ดูข้อมูล” = ใช้เมนูนั้นไม่ได้ · เมนูจัดการผู้ใช้และโควต้าระบบเป็นของเจ้าของเท่านั้น</div></div>',
       function (form) {
         var v = formVals(form);
-        if (!v.name.trim()) { toast('กรุณาใส่ชื่อ Role', true); return false; }
+        if (RM.roles.length >= LIMITS.roles && !id) { toast('เพิ่ม Role ได้สูงสุด ' + LIMITS.roles + ' Role', true); return false; }
         return api('saveRole', { id: id || '', name: v.name, desc: v.desc, perms: perms }).then(function () { toast(r ? 'บันทึก Role แล้ว' : 'เพิ่ม Role แล้ว'); go('roles'); });
       }, r ? 'บันทึก' : 'เพิ่ม Role');
     function toggle(t) {
@@ -1350,16 +1410,16 @@
 
   // ---------- เว็บไซต์ (CMS) ----------
   var CMS_TABS = {
-    banners: { max: 5, label: 'แบนเนอร์', desc: 'ภาพและข้อความใหญ่ด้านบนสุดของหน้าแรก เลื่อนเป็นสไลด์ได้หลายแบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กเหนือหัวข้อ (ไม่บังคับ)', 'text', 'ข้อความสั้น ๆ ในกรอบเม็ดยาเล็ก ๆ ที่อยู่เหนือหัวข้อใหญ่ของแบนเนอร์หน้าแรกของเว็บไซต์ เช่น “งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ” ใช้บอกหมวดงานแบบสั้น ๆ ถ้าไม่ต้องการ เว้นว่างไว้ ป้ายจะไม่แสดง', 'เช่น งานโลหะ · สเตนเลส'], ['subtitle', 'คำอธิบาย', 'textarea'], ['image_url', 'รูปที่ 1 (รูปหลัก)', 'image'], ['image_url2', 'รูปที่ 2 (ไม่บังคับ)', 'image'], ['image_url3', 'รูปที่ 3 (ไม่บังคับ)', 'image'], ['image_url4', 'รูปที่ 4 (ไม่บังคับ)', 'image'], ['image_url5', 'รูปที่ 5 (ไม่บังคับ)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    services: { max: 6, label: 'รายการบริการ', desc: 'ใส่รูปได้สูงสุด 4 รูปต่อบริการ แสดงเป็นตาราง (Grid) ในการ์ดหน้าแรก (3 รายการแรก) และเป็นรายละเอียดเต็มในหน้าบริการ/เกี่ยวกับเรา', list: true, title: 'title', sub: 'chips', fields: [['title', 'ชื่อบริการ', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['chips', 'จุดเด่น (คั่นด้วยจุลภาค)', 'text'], ['image_url', 'รูปที่ 1 (รูปหลัก)', 'image'], ['image_url2', 'รูปที่ 2 (ไม่บังคับ)', 'image'], ['image_url3', 'รูปที่ 3 (ไม่บังคับ)', 'image'], ['image_url4', 'รูปที่ 4 (ไม่บังคับ)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    banners: { max: 10, label: 'แบนเนอร์', desc: 'ภาพและข้อความใหญ่ด้านบนสุดของหน้าแรก เลื่อนเป็นสไลด์ได้หลายแบนเนอร์', list: true, title: 'title', sub: 'badge', fields: [['title', 'หัวข้อหลัก (ขึ้นบรรทัดใหม่ได้)', 'textarea'], ['badge', 'ป้ายเล็กเหนือหัวข้อ (ไม่บังคับ)', 'text', 'ข้อความสั้น ๆ ในกรอบเม็ดยาเล็ก ๆ ที่อยู่เหนือหัวข้อใหญ่ของแบนเนอร์หน้าแรกของเว็บไซต์ เช่น “งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ” ใช้บอกหมวดงานแบบสั้น ๆ ถ้าไม่ต้องการ เว้นว่างไว้ ป้ายจะไม่แสดง', 'เช่น งานโลหะ · สเตนเลส'], ['subtitle', 'คำอธิบาย', 'textarea'], ['image_url', 'รูปที่ 1 (รูปหลัก)', 'image'], ['image_url2', 'รูปที่ 2 (ไม่บังคับ)', 'image'], ['image_url3', 'รูปที่ 3 (ไม่บังคับ)', 'image'], ['image_url4', 'รูปที่ 4 (ไม่บังคับ)', 'image'], ['image_url5', 'รูปที่ 5 (ไม่บังคับ)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    services: { max: 24, per: 6, label: 'รายการบริการ', desc: 'ใส่รูปได้สูงสุด 4 รูปต่อบริการ แสดงเป็นตาราง (Grid) ในการ์ดหน้าแรก (3 รายการแรก) และเป็นรายละเอียดเต็มในหน้าบริการ/เกี่ยวกับเรา', list: true, title: 'title', sub: 'chips', fields: [['title', 'ชื่อบริการ', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['chips', 'จุดเด่น (คั่นด้วยจุลภาค)', 'text'], ['image_url', 'รูปที่ 1 (รูปหลัก)', 'image'], ['image_url2', 'รูปที่ 2 (ไม่บังคับ)', 'image'], ['image_url3', 'รูปที่ 3 (ไม่บังคับ)', 'image'], ['image_url4', 'รูปที่ 4 (ไม่บังคับ)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     about: { label: 'ข้อความและเรื่องราวบริษัท', desc: 'หัวข้อ ข้อความแนะนำ เรื่องราว และรูปประกอบของหน้าเกี่ยวกับเรา', fields: [['title', 'หัวข้อหน้า (เช่น เกี่ยวกับบุญรวมการช่าง)', 'text'], ['text', 'ข้อความแนะนำสั้น ๆ ใต้หัวข้อ', 'textarea'], ['story', 'เรื่องราว/ประวัติบริษัท (เว้นบรรทัดว่างเพื่อแยกย่อหน้า)', 'textarea', '', '', 8], ['image_url', 'รูปประกอบหน้าเกี่ยวกับเรา', 'image']] },
-    timeline: { max: 8, label: 'ประวัติ/ไทม์ไลน์', desc: 'เหตุการณ์สำคัญของบริษัทเรียงตามลำดับ (ถ้าไม่มี ส่วนนี้จะไม่แสดงบนเว็บ)', list: true, title: 'title', sub: 'year', fields: [['year', 'ปี / ช่วงเวลา (เช่น 2560)', 'text'], ['title', 'หัวข้อเหตุการณ์', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    posts: { max: 6, label: 'ผลงาน/บทความ', desc: 'ตัวอย่างงานที่แสดงเป็นการ์ดในหน้าแรก', list: true, title: 'title', sub: 'category', fields: [['title', 'ชื่อผลงาน/บทความ', 'text'], ['category', 'หมวด', 'text'], ['year', 'ปี', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['body', 'เนื้อหา', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    faq: { max: 6, label: 'คำถามที่พบบ่อย', desc: 'คำถาม-คำตอบท้ายหน้าแรก (ส่งให้ Google เป็น FAQ ด้วย)', list: true, title: 'q', sub: 'a', fields: [['q', 'คำถาม', 'text'], ['a', 'คำตอบ', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
-    socials: { max: 8, label: 'โซเชียล/ลิงก์ติดต่อ', desc: 'ไอคอนท้ายหน้าแรกและหน้าเกี่ยวกับเรา แทนปุ่มขอใบเสนอราคา (ถ้าไม่ใส่ จะสร้างจากข้อมูลติดต่อให้)', list: true, title: 'title', sub: 'platform', fields: [['platform', 'ประเภท', 'select', [['line', 'LINE'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X (Twitter)'], ['phone', 'โทรศัพท์'], ['email', 'อีเมล'], ['website', 'เว็บไซต์/อื่น ๆ']]], ['title', 'ข้อความใต้ไอคอน (เช่น LINE Official)', 'text'], ['url', 'ลิงก์ (https://… หรือ tel:0812345678 หรือ mailto:ชื่อ@อีเมล)', 'text'], ['icon_url', 'รูปโลโก้/ไอคอนของตัวเอง (ไม่บังคับ — ถ้าไม่ใส่ ระบบใช้ไอคอนมาตรฐานของประเภทที่เลือก)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    timeline: { max: 30, per: 10, label: 'ประวัติ/ไทม์ไลน์', desc: 'เหตุการณ์สำคัญของบริษัทเรียงตามลำดับ (ถ้าไม่มี ส่วนนี้จะไม่แสดงบนเว็บ)', list: true, title: 'title', sub: 'year', fields: [['year', 'ปี / ช่วงเวลา (เช่น 2560)', 'text'], ['title', 'หัวข้อเหตุการณ์', 'text'], ['desc', 'รายละเอียด', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    posts: { max: 60, per: 6, label: 'ผลงาน/บทความ', desc: 'ตัวอย่างงานที่แสดงเป็นการ์ดในหน้าแรก', list: true, title: 'title', sub: 'category', fields: [['title', 'ชื่อผลงาน/บทความ', 'text'], ['category', 'หมวด', 'text'], ['year', 'ปี', 'text'], ['image_url', 'ลิงก์รูปภาพ', 'image'], ['body', 'เนื้อหา', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    faq: { max: 40, per: 8, label: 'คำถามที่พบบ่อย', desc: 'คำถาม-คำตอบท้ายหน้าแรก (ส่งให้ Google เป็น FAQ ด้วย)', list: true, title: 'q', sub: 'a', fields: [['q', 'คำถาม', 'text'], ['a', 'คำตอบ', 'textarea'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
+    socials: { max: 12, label: 'โซเชียล/ลิงก์ติดต่อ', desc: 'ไอคอนท้ายหน้าแรกและหน้าเกี่ยวกับเรา แทนปุ่มขอใบเสนอราคา (ถ้าไม่ใส่ จะสร้างจากข้อมูลติดต่อให้)', list: true, title: 'title', sub: 'platform', fields: [['platform', 'ประเภท', 'select', [['line', 'LINE'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['x', 'X (Twitter)'], ['phone', 'โทรศัพท์'], ['email', 'อีเมล'], ['website', 'เว็บไซต์/อื่น ๆ']]], ['title', 'ข้อความใต้ไอคอน (เช่น LINE Official)', 'text'], ['url', 'ลิงก์ (https://… หรือ tel:0812345678 หรือ mailto:ชื่อ@อีเมล)', 'text'], ['icon_url', 'รูปโลโก้/ไอคอนของตัวเอง (ไม่บังคับ — ถ้าไม่ใส่ ระบบใช้ไอคอนมาตรฐานของประเภทที่เลือก)', 'image'], ['active', 'แสดงบนเว็บไซต์', 'checkbox']] },
     contact: { label: 'ข้อมูลติดต่อ', desc: 'ที่อยู่ เบอร์ LINE อีเมล เวลาทำการ และแผนที่ ใช้ในหน้าติดต่อและท้ายทุกหน้า', fields: [['address', 'ที่อยู่', 'textarea'], ['phone', 'โทรศัพท์', 'text'], ['line', 'LINE ID', 'text'], ['email', 'อีเมล', 'text'], ['hours', 'เวลาทำการ', 'text'], ['map_embed_url', 'ลิงก์ฝังแผนที่ (Google Maps Embed https://)', 'url']] },
     seo: { label: 'SEO (ชื่อและคำอธิบายบน Google)', desc: 'ข้อความที่แสดงตอนค้นเจอเว็บบน Google และตอนแชร์ลิงก์', fields: [['title', 'ชื่อหน้า (title)', 'text'], ['description', 'คำอธิบาย (description)', 'textarea'], ['keywords', 'คำค้น (keywords)', 'text']] },
-    process: { max: 6, label: 'ขั้นตอนการทำงาน', desc: 'ขั้นตอนตั้งแต่สำรวจหน้างานถึงส่งมอบ แสดงในหน้าบริการ (ถ้าลบหมด เว็บจะกลับไปใช้ขั้นตอนตั้งต้น)', list: true, title: 't', sub: 'd', fields: [['t', 'ชื่อขั้นตอน', 'text'], ['d', 'รายละเอียดสั้น ๆ', 'textarea']] },
+    process: { max: 12, label: 'ขั้นตอนการทำงาน', desc: 'ขั้นตอนตั้งแต่สำรวจหน้างานถึงส่งมอบ แสดงในหน้าบริการ (ถ้าลบหมด เว็บจะกลับไปใช้ขั้นตอนตั้งต้น)', list: true, title: 't', sub: 'd', fields: [['t', 'ชื่อขั้นตอน', 'text'], ['d', 'รายละเอียดสั้น ๆ', 'textarea']] },
     stats: { label: 'ตัวเลขสถิติ', desc: 'แสดงใต้แบนเนอร์ ซ้ายคือหัวข้อ ขวาคือตัวเลขพร้อมหน่วย เช่น ประสบการณ์ทำงาน = 25 ปี  /  ทำงานสำเร็จมาแล้ว = 120 โครงการ ใส่เฉพาะตัวเลขจริงที่ยืนยันได้ ถ้าไม่ใส่จะไม่แสดงบนเว็บ', max: 4, list: true, title: 'l', sub: 'n', fields: [['l', 'หัวข้อ (ซ้าย)', 'text', '', 'เช่น ประสบการณ์ทำงาน', 'half'], ['n', 'ตัวเลข + หน่วย (ขวา)', 'text', '', 'เช่น 25 ปี', 'half']] },
     images: { label: 'คลังรูป', desc: 'รูปทั้งหมดที่อัปโหลด พร้อมพื้นที่ที่ใช้และรูปที่ไม่ได้ใช้' },
     messages: { label: 'ข้อความจากลูกค้า', desc: 'ข้อความที่ลูกค้าส่งจากแบบฟอร์มในหน้าติดต่อ' }
@@ -1584,16 +1644,17 @@
     if (seed) { var have = cmsItems(key).map(function (x) { return String(x.title || x.q || x.t); }); miss = seed.filter(function (x) { return have.indexOf(String(x.title || x.q || x.t)) < 0; }).length; }
     return (def.max ? '<span class="muted sm" style="align-self:center">' + n + ' / ' + def.max + '</span>' : '') +
       (seed && miss && !full ? '<button type="button" class="btn small" data-cms-seed="' + esc(key) + '">เติมรายการตัวอย่าง</button>' : '') +
-      '<button type="button" class="btn small primary" data-cms-add="' + esc(key) + '"' + (full ? ' disabled title="ครบจำนวนสูงสุดแล้ว (เพื่อไม่ให้หน้าเว็บเพี้ยน)"' : '') + '>+ เพิ่ม</button>';
+      '<button type="button" class="btn small primary" data-cms-add="' + esc(key) + '"' + (full ? ' disabled title="ครบจำนวนสูงสุดของส่วนนี้แล้ว"' : '') + '>+ เพิ่ม</button>';
   }
   function secBody(key) {
     var def = CMS_TABS[key];
     if (key === 'messages') {
-      var ms = CMSD.msgs || [];
+      var ms = CMSD.msgs || [], mp = pgGet('msgs', ms.length, 10), msAll = ms;
+      ms = ms.slice(mp.from, mp.to);
       return ms.length ? '<div class="table-wrap"><table class="dt"><thead><tr><th>เวลา</th><th>ผู้ติดต่อ</th><th>งานที่สนใจ</th><th>ข้อความ</th><th></th></tr></thead><tbody>' + ms.map(function (m) {
         return '<tr><td class="nowrap muted">' + esc(String(m.created_at).replace('T', ' ').slice(0, 16)) + '</td><td><b>' + esc(m.name) + '</b><div class="muted xs">' + esc(m.phone) + (m.company ? ' · ' + esc(m.company) : '') + '</div></td><td>' + esc(m.type) + '</td><td style="max-width:360px;word-break:break-word">' + esc(m.message) + '</td>' +
           '<td><button class="btn small" data-cms-msg="' + esc(m.id) + '" data-st="' + (m.status === 'done' ? 'new' : 'done') + '">' + (m.status === 'done' ? '✓ ติดต่อแล้ว' : 'ทำเครื่องหมายว่าติดต่อแล้ว') + '</button></td></tr>';
-      }).join('') + '</tbody></table></div>' : '<div class="empty">ยังไม่มีข้อความ</div>';
+      }).join('') + '</tbody></table></div>' + pgHtml('msgs', msAll.length, 10) : '<div class="empty">ยังไม่มีข้อความ</div>';
     }
     if (key === 'images' && CMSD.imgs && CMSD.imgs.unavailable) {
       return '<div style="padding:0 16px 16px"><div class="notice" style="margin-bottom:12px"><b>ฟังก์ชันอัปโหลดรูปยังไม่ได้ติดตั้งบน Supabase</b><div class="sm" style="margin-top:6px">ต้องทำ 2 ขั้นตอน (ครั้งเดียวต่อ dev/prod): 1) SQL Editor → วางเนื้อหาไฟล์ <code>supabase/migrations/0005_site_images.sql</code> แล้วกด Run 2) Edge Functions → api → วางโค้ด <code>supabase/functions/api/index.ts</code> แล้ว Deploy จากนั้นรีเฟรชหน้านี้ ระหว่างนี้ยังเลือกรูปตั้งต้นของเว็บด้านล่างไปใช้ได้</div><div class="muted xs" style="margin-top:6px">' + esc(CMSD.imgs.msg || '') + '</div></div>' +
@@ -1616,13 +1677,13 @@
         }).join('') + '</div>' : '<div class="empty" style="margin-top:14px">ยังไม่มีรูปที่อัปโหลด กด "+ อัปโหลดรูป"</div>') + '</div>';
     }
     if (def.list) {
-      var items = cmsItems(key), shown = items.filter(onOf).length;
-      return '<div class="muted sm" style="padding:0 16px 6px">' + items.length + ' รายการ' + (items.length ? ' · แสดง ' + shown + ' · ซ่อน ' + (items.length - shown) : ' — ยังไม่มีรายการ เว็บไซต์จะแสดงเนื้อหาตั้งต้น (ถ้ามี)') + '</div>' +
-        (items.length ? '<div class="table-wrap"><table class="dt"><tbody>' + items.map(function (it, i) {
-          var on = onOf(it);
+      var items = cmsItems(key), shown = items.filter(onOf).length, CP = 8, cg = pgGet('cms_' + key, items.length, CP);
+      return (def.per ? '<div class="hint" style="padding:0 16px 8px;margin:0">หน้าเว็บแสดงหน้าละ ' + def.per + ' รายการ และมีปุ่มเปลี่ยนหน้าให้อัตโนมัติเมื่อมีรายการที่ “แสดง” มากกว่านี้</div>' : '') + '<div class="muted sm" style="padding:0 16px 6px">' + items.length + ' รายการ' + (items.length ? ' · แสดง ' + shown + ' · ซ่อน ' + (items.length - shown) : ' — ยังไม่มีรายการ เว็บไซต์จะแสดงเนื้อหาตั้งต้น (ถ้ามี)') + '</div>' +
+        (items.length ? '<div class="table-wrap"><table class="dt"><tbody>' + items.slice(cg.from, cg.to).map(function (it, i0) {
+          var i = i0 + cg.from, on = onOf(it);
           return '<tr><td><div class="li">' + cmsThumb(it) + '<div class="li-t"><b>' + esc(String((it && it[def.title]) || '(ไม่มีชื่อ)').split('\n')[0]) + '</b><div class="muted xs">' + esc((it && it[def.sub]) || '').slice(0, 90) + '</div></div></div></td><td><button type="button" class="badge ' + (on ? 'b-done' : 'b-wait') + '" data-cms-toggle="' + i + '" title="กดเพื่อ' + (on ? 'ซ่อน' : 'แสดง') + '">' + (on ? 'แสดง' : 'ซ่อน') + '</button></td>' +
             '<td class="right nowrap"><button class="icon-btn" aria-label="เลื่อนขึ้น" data-cms-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="icon-btn" aria-label="เลื่อนลง" data-cms-down="' + i + '"' + (i === items.length - 1 ? ' disabled' : '') + '>↓</button><button class="icon-btn" aria-label="แก้ไข" data-cms-edit="' + i + '">✎</button><button class="icon-btn danger" aria-label="ลบ" data-cms-del="' + i + '">🗑</button></td></tr>';
-        }).join('') + '</tbody></table></div>' : '');
+        }).join('') + '</tbody></table></div>' + pgHtml('cms_' + key, items.length, CP) : '');
     }
     var obj = cmsObj(key), pre = '';
     if (CMS_SEED_OBJ[key] && !Object.keys(obj).some(function (k) { return String(obj[k] || '').trim(); })) {
@@ -1643,7 +1704,7 @@
     main().innerHTML = html;
     Array.prototype.forEach.call(document.querySelectorAll('form[data-cms-form]'), function (form) {
       var k = form.getAttribute('data-cms-form'), d = CMS_TABS[k];
-      form.addEventListener('submit', function (e) { e.preventDefault(); var o = cmsRead(form, d), er = cmsValidate(k, o); if (er) return toast(er, true); cmsSave(k, o).catch(handleErr); });
+      fvEnhance(form); form.addEventListener('submit', function (e) { e.preventDefault(); if (!fvCheck(form)) return; var o = cmsRead(form, d), er = cmsValidate(k, o); if (er) { var bad = { 'อีเมล': 'email', 'เบอร์โทร': 'phone', 'ลิงก์แผนที่': 'map_embed_url' }, hit = Object.keys(bad).filter(function (w) { return er.indexOf(w) >= 0; })[0], el = hit && form.querySelector('[name=' + bad[hit] + ']'); if (el) { fvSet(el, er); el.focus(); return; } return toast(er, true); } cmsSave(k, o).catch(handleErr); });
       if (k === 'about' || k === 'contact' || k === 'seo') {
         var foot = form.querySelector('.modal-foot');
         if (foot) foot.insertAdjacentHTML('afterbegin', '<button type="button" class="btn" data-cms-prev="' + k + '">👁 ดูตัวอย่างตามที่กรอก</button>');
@@ -1653,12 +1714,11 @@
   }
   function cmsEdit(key, idx) {
     var mx = CMS_TABS[key].max;
-    if (idx < 0 && mx && cmsItems(key).length >= mx) return toast('เพิ่มได้สูงสุด ' + mx + ' รายการในส่วนนี้ (กันหน้าเว็บเพี้ยน) ลบหรือซ่อนรายการเดิมก่อน', true);
+    if (idx < 0 && mx && cmsItems(key).length >= mx) return toast('เพิ่มได้สูงสุด ' + mx + ' รายการในส่วนนี้ ลบรายการเดิมก่อนจึงจะเพิ่มได้', true);
     var def = CMS_TABS[key], items = cmsItems(key), it = idx >= 0 ? (items[idx] || {}) : { active: true };
-    var m = modal(idx >= 0 ? 'แก้ไข: ' + def.label : 'เพิ่ม: ' + def.label, '<div class="form-grid">' + def.fields.map(function (f) { return cmsField(f, it[f[0]]); }).join('') + '</div><div class="pv-line"><button type="button" class="btn small" data-cms-draft>👁 ดูตัวอย่างตามที่กรอก</button></div>', function (form) {
+    var m = modal(idx >= 0 ? 'แก้ไข: ' + def.label : 'เพิ่ม: ' + def.label, '<div class="form-grid">' + def.fields.map(function (f) { var h = cmsField(f, it[f[0]]); return f[0] === def.title ? h.replace('type="text"', 'type="text" required') : h; }).join('') + '</div><div class="pv-line"><button type="button" class="btn small" data-cms-draft>👁 ดูตัวอย่างตามที่กรอก</button></div>', function (form) {
       var o = cmsRead(form, def);
-      if (!String(o[def.title] || '').trim()) { toast('กรุณากรอกชื่อ', true); return false; }
-      if (key === 'socials' && !/^(https:\/\/|http:\/\/|tel:|mailto:)/i.test(o.url || '')) { toast('ลิงก์ต้องขึ้นต้นด้วย https:// , tel: หรือ mailto:', true); return false; }
+      if (key === 'socials' && !/^(https:\/\/|http:\/\/|tel:|mailto:)/i.test(o.url || '')) { fvSet(form.querySelector('[name=url]'), 'ลิงก์ต้องขึ้นต้นด้วย https:// , tel: หรือ mailto:', true); return false; }
       o.id = it.id || ('i' + Date.now().toString(36));
       if (idx >= 0) items[idx] = Object.assign({}, it, o); else items.push(o);
       return cmsSave(key, items).then(paintCms);
@@ -1754,8 +1814,9 @@
   document.addEventListener('click', function (e) {
     var cf = e.target.closest('[data-cms-fold]');
     if (cf) { e.stopPropagation(); if (S.view !== 'cms') { S.cmsFold = false; return go('cms'); } S.cmsFold = !S.cmsFold; return syncCmsNav(); }
-    var t = e.target.closest('[data-nav],[data-nav-go],[data-tx-page],#btn-logout,[data-group],[data-edit-tx],[data-del-tx],[data-proj-detail],[data-edit-proj],#btn-add-tx,#btn-add-proj');
+    var t = e.target.closest('[data-nav],[data-nav-go],[data-tx-page],[data-pg],#btn-logout,[data-group],[data-edit-tx],[data-del-tx],[data-proj-detail],[data-edit-proj],#btn-add-tx,#btn-add-proj');
     if (!t) return;
+    if (t.hasAttribute('data-pg')) { var pa = t.getAttribute('data-pg').split('|'); PG[pa[0]] = Math.max(1, Number(pa[1]) || 1); var fn = PG_RE[pa[0]] || (pa[0].indexOf('cms_') === 0 || pa[0] === 'msgs' ? paintCms : null); if (fn) { fn(); window.scrollTo(0, 0); } return; }
     if (t.hasAttribute('data-tx-page')) { S.txPage = Math.max(1, Number(t.getAttribute('data-tx-page')) || 1); return loadTxList().catch(handleErr); }
     if (t.id === 'btn-logout') { try { liff.logout(); } catch (x) {} return location.reload(); }
     if (t.hasAttribute('data-nav')) return go(t.getAttribute('data-nav'));

@@ -43,6 +43,25 @@
   function active(list) { return (list || []).filter(function (x) { return x.active !== false && x.active !== 'false'; }); }
   function $(id) { return document.getElementById(id); }
   function set(id, html) { var el = $(id); if (el) el.innerHTML = html; }
+  // จำนวนการ์ดที่แสดงต่อหน้า (ระบบกำหนด) — ถ้ารายการที่เปิดแสดงมากกว่านี้ จะมีปุ่มเปลี่ยนหน้าให้อัตโนมัติ
+  var PER = { svc: 6, works: 6, faq: 8, 'about-do': 6, 'about-timeline': 10, 'svc-blocks': 4 };
+  var PGS = {};
+  function paged(id, items, render) {
+    var el = $(id); if (!el) return;
+    var per = PER[id] || 6, pages = Math.max(1, Math.ceil(items.length / per));
+    function draw(scroll) {
+      var p = Math.min(Math.max(1, PGS[id] || 1), pages); PGS[id] = p;
+      el.innerHTML = items.slice((p - 1) * per, p * per).map(render).join('');
+      var nav = $(id + '-pg');
+      if (pages < 2) { if (nav) nav.remove(); return; }
+      if (!nav) { nav = document.createElement('nav'); nav.id = id + '-pg'; nav.className = 'pg'; nav.setAttribute('aria-label', 'เปลี่ยนหน้า'); el.parentNode.insertBefore(nav, el.nextSibling); nav.addEventListener('click', function (e) { var b = e.target.closest('button[data-p]'); if (!b || b.disabled) return; PGS[id] = Number(b.getAttribute('data-p')); draw(true); }); }
+      var h = '<button type="button" data-p="' + (p - 1) + '"' + (p <= 1 ? ' disabled' : '') + ' aria-label="หน้าก่อนหน้า">‹</button>';
+      for (var i = 1; i <= pages; i++) h += '<button type="button" data-p="' + i + '"' + (i === p ? ' class="on" aria-current="page"' : '') + ' aria-label="หน้า ' + i + '">' + i + '</button>';
+      nav.innerHTML = h + '<button type="button" data-p="' + (p + 1) + '"' + (p >= pages ? ' disabled' : '') + ' aria-label="หน้าถัดไป">›</button>';
+      if (scroll) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    draw(false);
+  }
   function merge(base, over) {
     var out = {};
     Object.keys(base).forEach(function (k) {
@@ -152,14 +171,14 @@
       steps.map(function (_, i) { return '<button type="button" class="sl-dot' + (i === 0 ? ' on' : '') + '" aria-label="ไปสไลด์ที่ ' + (i + 1) + '"></button>'; }).join('') + '</div>' : '';
     set('hero', '<div class="slides" aria-live="off">' + slides + '</div>' + ctl);
     initSlider($('hero'), steps);
-    set('svc', active(c.services).slice(0, 3).map(function (s) { return '<div class="card svc">' + (gal(s) ? '<div class="svc-img">' + gal(s) + '</div>' : '<div class="ic" aria-hidden="true">' + esc(String(s.title).charAt(0)) + '</div>') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
+    paged('svc', active(c.services), function (s) { return '<div class="card svc">' + (gal(s) ? '<div class="svc-img">' + gal(s) + '</div>' : '<div class="ic" aria-hidden="true">' + esc(String(s.title).charAt(0)) + '</div>') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; });
     set('about', '<div class="ph light">' + img(c.about.image_url, 'ภาพโรงงาน/ทีมงาน') + '</div><div><h2 class="sec-h">' + esc(c.about.title) + '</h2><p class="muted">' + esc(c.about.text) + '</p><div class="pts">' +
       (c.about.points || []).map(function (p) { return '<div class="pt"><i aria-hidden="true">✓</i><div><b>' + esc(p.t) + '</b><br><span>' + esc(p.d) + '</span></div></div>'; }).join('') + '</div><p style="margin-top:20px"><a class="btn" href="about.html">อ่านเกี่ยวกับเราเพิ่มเติม →</a></p></div>');
     socials(c);
     var fq = active(c.faq).filter(function (x) { return x && x.q && x.a; });
-    set('faq', fq.map(function (x) { return '<details class="card"><summary>' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; }).join(''));
+    paged('faq', fq, function (x) { return '<details class="card"><summary>' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; });
     if (fq.length) jsonLd('faq-ld', { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: fq.map(function (x) { return { '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } }; }) });
-    set('works', active(c.posts).slice(0, 6).map(function (p) { return '<div class="card work"><div class="ph light">' + img(p.image_url, 'ภาพผลงาน') + '</div><div class="b"><h3>' + esc(p.title) + '</h3><small>' + esc(p.category) + (p.year ? ' · ' + esc(p.year) : '') + '</small></div></div>'; }).join(''));
+    paged('works', active(c.posts), function (p) { return '<div class="card work"><div class="ph light">' + img(p.image_url, 'ภาพผลงาน') + '</div><div class="b"><h3>' + esc(p.title) + '</h3><small>' + esc(p.category) + (p.year ? ' · ' + esc(p.year) : '') + '</small></div></div>'; });
   }
   function para(t) { return String(t || '').split(/\n{2,}/).map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) { return '<p>' + esc(x).replace(/\n/g, '<br>') + '</p>'; }).join(''); }
   function aboutPage(c) {
@@ -167,12 +186,12 @@
     set('about-intro', '<h1>' + esc(a.title || 'เกี่ยวกับบุญรวมการช่าง') + '</h1><p>' + esc(a.text || '') + '</p>');
     set('about-story', (para(a.story) || '') ? '<div class="about"><div class="ph light">' + img(a.image_url, 'ภาพบริษัท') + '</div><div class="story"><h2 class="sec-h">เรื่องราวของเรา</h2>' + para(a.story) + '</div></div>' : (safeUrl(a.image_url) ? '<div class="ph light wide">' + img(a.image_url, 'ภาพบริษัท') + '</div>' : ''));
     var tlWrap = $('about-timeline-wrap'); if (tlWrap) tlWrap.style.display = tl.length ? '' : 'none';
-    set('about-timeline', tl.map(function (x) { return '<div class="tl-i"><div class="tl-y">' + esc(x.year || '') + '</div><div><b>' + esc(x.title) + '</b>' + (x.desc ? '<p>' + esc(x.desc) + '</p>' : '') + '</div></div>'; }).join(''));
-    set('about-do', svc.map(function (s) { return '<div class="card svc">' + (gal(s) ? '<div class="svc-img">' + gal(s) + '</div>' : '') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
+    paged('about-timeline', tl, function (x) { return '<div class="tl-i"><div class="tl-y">' + esc(x.year || '') + '</div><div><b>' + esc(x.title) + '</b>' + (x.desc ? '<p>' + esc(x.desc) + '</p>' : '') + '</div></div>'; });
+    paged('about-do', svc, function (s) { return '<div class="card svc">' + (gal(s) ? '<div class="svc-img">' + gal(s) + '</div>' : '') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; });
     socials(c);
   }
   function services(c) {
-    set('svc-blocks', active(c.services).map(function (s) { return '<div class="card blk"><div class="ph light">' + (gal(s) || img('', s.title)) + '</div><div><h2>' + esc(s.title) + '</h2><p>' + esc(s.desc) + '</p><div class="chips">' + chips(s.chips) + '</div></div></div>'; }).join(''));
+    paged('svc-blocks', active(c.services), function (s) { return '<div class="card blk"><div class="ph light">' + (gal(s) || img('', s.title)) + '</div><div><h2>' + esc(s.title) + '</h2><p>' + esc(s.desc) + '</p><div class="chips">' + chips(s.chips) + '</div></div></div>'; });
     set('steps', c.process.map(function (p, i) { return '<div class="card step"><div class="n">' + (i + 1) + '</div><b>' + esc(p.t) + '</b><span>' + esc(p.d) + '</span></div>'; }).join(''));
   }
   function contact(c) {
