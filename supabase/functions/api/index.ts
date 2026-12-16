@@ -140,6 +140,28 @@ async function audit(u: { display_name: string }, action: string, entity: string
   await db.from('audit_log').insert({ user_name: u.display_name || '-', action, entity, entity_id: entityId || '', detail: str(detail, 500) });
 }
 
+// ---------- Session ของระบบเอง (กันล็อกอินหลุดเพราะ ID Token ของ LINE อายุแค่ 1 ชม.) ----------
+// ล็อกอินด้วย LINE สำเร็จครั้งหนึ่งแล้วออก session ลงนามด้วย HMAC (30 วัน ต่ออายุทุกครั้งที่เปิดแอป)
+// ผู้ใช้ที่ถูกปิดใช้งานหรือลบจะเข้าไม่ได้ทันที เพราะทุกคำขอยังโหลดผู้ใช้จาก DB
+const SESSION_DAYS = 30;
+const enc = new TextEncoder();
+let _hk: CryptoKey | null = null;
+const hkey = async () => (_hk ||= await crypto.subtle.importKey('raw', enc.encode('bk-session:' + Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']));
+const b64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+async function makeSession(sub: string) {
+  const p = b64u(enc.encode(JSON.stringify({ s: sub, e: Date.now() + SESSION_DAYS * 86400000 })));
+  return p + '.' + b64u(await crypto.subtle.sign('HMAC', await hkey(), enc.encode(p)));
+}
+async function readSession(t: unknown): Promise<string | null> {
+  try {
+    const [p, sig] = String(t || '').split('.'); if (!p || !sig) return null;
+    if (!(await crypto.subtle.verify('HMAC', await hkey(), unb64u(sig), enc.encode(p)))) return null;
+    const o = JSON.parse(new TextDecoder().decode(unb64u(p)));
+    return o && o.e > Date.now() && o.s ? String(o.s) : null;
+  } catch { return null; }
+}
+
 // ---------- LINE + ผู้ใช้ ----------
 async function verifyLine(idToken: string) {
   if (!idToken) return null;
@@ -701,19 +723,21 @@ async function route(action: string, p: Record<string, unknown>, u: U): Promise<
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   try {
-    let action = '', payload: Record<string, unknown> = {}, idToken = '', invite = '';
+    let action = '', payload: Record<string, unknown> = {}, idToken = '', invite = '', sessionTok = '';
     if (req.method === 'GET') action = new URL(req.url).searchParams.get('action') || '';
-    else { const b = JSON.parse(await req.text()); action = b.action; payload = b.payload || {}; idToken = b.idToken; invite = str(b.invite, 64); }
+    else { const b = JSON.parse(await req.text()); action = b.action; payload = b.payload || {}; idToken = b.idToken; invite = str(b.invite, 64); sessionTok = str(b.session, 600); }
     if (action === 'getSiteContent') return out({ ok: true, data: await siteContent(true) });
     if (action === 'submitContact') return out({ ok: true, data: await submitContact(payload) });
     if (req.method === 'GET') return out({ ok: true, data: 'OK' });
-    const line = await verifyLine(idToken);
+    const sub = await readSession(sessionTok);
+    const line = sub ? { userId: sub, name: '', picture: '' } : await verifyLine(idToken);
     if (!line) return out({ ok: false, error: 'โทเคน LINE ไม่ถูกต้องหรือหมดอายุ' });
     const user = await resolveUser(line, invite);
     if (!user) return out({ ok: false, code: 'PENDING', error: 'บัญชีนี้ยังไม่ได้รับสิทธิ์ กรุณาแจ้งเจ้าของระบบให้เปิดใช้งาน' });
     if (user.role !== 'owner') user.perms = (await loadPerms())[user.role];
     user.role_name = ((await loadRoles()).find((r) => r.id === user.role) || { name: user.role }).name;
-    return out({ ok: true, me: publicUser(user), data: await route(action, payload, user) });
+    const data = await route(action, payload, user);
+    return out({ ok: true, me: publicUser(user), data, ...(!sub || action === 'me' ? { session: await makeSession(user.line_user_id) } : {}) });
   } catch (e) {
     if (!(e instanceof Fail)) console.error(e);
     return out({ ok: false, code: (e as Fail).code, error: e instanceof Fail ? e.message : 'เกิดข้อผิดพลาดภายในระบบ' });

@@ -7,7 +7,7 @@
 
   // ---------- สถานะของแอป ----------
   var S = {
-    me: null, idToken: null,
+    me: null, idToken: null, session: (function () { try { return localStorage.getItem('bf_session') || ''; } catch (e) { return ''; } })(),
     cats: [], projects: [],
     view: 'dashboard', projId: '',
     group: 'month', dFrom: '', dTo: '',
@@ -82,17 +82,24 @@
     return fetch(CFG.API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ idToken: S.idToken, action: action, payload: payload || {}, invite: S.invite || '' })
+      body: JSON.stringify({ idToken: S.idToken, session: S.session, action: action, payload: payload || {}, invite: S.invite || '' })
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.me) S.me = j.me;
+      if (j && j.session) setSession(j.session);
       if (!j || !j.ok) {
         var err = new Error((j && j.error) || 'เกิดข้อผิดพลาด');
         err.code = j && j.code;
+        // session หมดอายุ/ใช้ไม่ได้ → ลบทิ้ง แล้วลองอีกครั้งด้วย ID Token ของ LINE ถ้ามี
+        if (S.session && isAuthErr(err) && !api._retry) {
+          setSession('');
+          if (S.idToken) { api._retry = true; return api(action, payload).then(function (d) { api._retry = false; return d; }, function (e) { api._retry = false; throw e; }); }
+        }
         throw err;
       }
       return j.data;
     });
   }
+  function setSession(t) { S.session = t || ''; try { if (t) localStorage.setItem('bf_session', t); else localStorage.removeItem('bf_session'); } catch (e) { /* ไม่เป็นไร */ } }
   function isAuthErr(e) { return /token|expired|หมดอายุ|โทเคน|unauthor/i.test(e && e.message || ''); }
   function tokenInfo() {
     var t = S.idToken;
@@ -210,11 +217,12 @@
     showLoading('กำลังเข้าสู่ระบบ...');
     if (typeof liff === 'undefined') { showError('โหลด LINE SDK ไม่สำเร็จ'); return; }
     liff.init({ liffId: CFG.LIFF_ID }).then(function () {
-      if (!liff.isLoggedIn()) {
+      var logged = liff.isLoggedIn();
+      if (!logged && !S.session) {
         if (liff.isInClient()) { liff.login(); return; }
         showLogin(); return;
       }
-      S.idToken = liff.getIDToken();
+      S.idToken = logged ? liff.getIDToken() : null;
       return api('me').then(function (d) {
         sessionStorage.removeItem('relogin');
         if (S.invite) { try { localStorage.removeItem('bf_invite'); } catch (e) { /* ไม่เป็นไร */ } S.invite = ''; }
@@ -1846,7 +1854,7 @@
     if (!t) return;
     if (t.hasAttribute('data-pg')) { var pa = t.getAttribute('data-pg').split('|'); PG[pa[0]] = Math.max(1, Number(pa[1]) || 1); var fn = PG_RE[pa[0]] || (pa[0].indexOf('cms_') === 0 || pa[0] === 'msgs' ? paintCms : null); if (fn) { fn(); window.scrollTo(0, 0); } return; }
     if (t.hasAttribute('data-tx-page')) { S.txPage = Math.max(1, Number(t.getAttribute('data-tx-page')) || 1); return loadTxList().catch(handleErr); }
-    if (t.id === 'btn-logout') { try { liff.logout(); } catch (x) {} return location.reload(); }
+    if (t.id === 'btn-logout') { setSession(''); try { liff.logout(); } catch (x) {} return location.reload(); }
     if (t.hasAttribute('data-nav')) return go(t.getAttribute('data-nav'));
     if (t.hasAttribute('data-nav-go')) return go(t.getAttribute('data-nav-go'));
     if (t.hasAttribute('data-group')) { S.group = t.getAttribute('data-group'); return go('dashboard'); }

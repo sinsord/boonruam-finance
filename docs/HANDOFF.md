@@ -93,3 +93,9 @@
 - **ไม่ได้ใช้ GitHub Actions**: cron ของ Actions รันเฉพาะไฟล์บน default branch (`main` = production เดิม ห้ามแตะ) และ repo สาธารณะจะถูกปิด schedule เองถ้า 60 วันไม่มี commit
 - ยังไม่มีหลักฐานว่า Supabase นับการเรียกนี้เป็น "activity" 100% — ให้เช็กในแดชบอร์ดว่าโปรเจกต์ไม่ถูก pause หลังผ่านไป >7 วัน; ถ้ายังถูกพัก ให้ลองยิงแบบ query ตรง (PostgREST) หรืออัปเกรด Pro
 - Worker ไม่ได้เปิด URL สาธารณะ (รันเฉพาะตาม cron); ดู log ได้ที่ Cloudflare → Workers → boonruam-keepalive
+
+## แก้ล็อกอินหลุดบ่อย (17 ธ.ค. 2026)
+- สาเหตุ: แอปเก็บ ID Token ของ LINE ไว้ครั้งเดียวตอนเปิดแอป แต่ token นี้อายุแค่ ~1 ชั่วโมง → หมดแล้ว API ปฏิเสธ → ระบบสั่งล็อกอิน LINE ใหม่
+- แก้: หลังล็อกอิน LINE ผ่านครั้งแรก Edge Function ออก **session ของระบบเอง** (HMAC-SHA256 ด้วย key ที่derive จาก `SUPABASE_SERVICE_ROLE_KEY`, อายุ 30 วัน ต่ออายุทุกครั้งที่เปิดแอป) เก็บใน `localStorage` คีย์ `bf_session`; ทุกคำขอยังโหลดผู้ใช้จาก DB จึงปิดใช้งาน/ลบผู้ใช้แล้วเข้าไม่ได้ทันที; ปุ่มออกจากระบบลบ session
+- ถ้าหมุน service role key ของโปรเจกต์ session ทุกอันจะใช้ไม่ได้ (ต้องล็อกอินใหม่หนึ่งครั้ง) — ปกติ
+- deploy แล้วบน dev (function v8); **prod ต้อง deploy function ล่าสุดตอนขึ้น prod**
