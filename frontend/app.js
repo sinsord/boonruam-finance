@@ -710,6 +710,8 @@
   function cmsPrev(v) {
     v = String(v || '').trim();
     if (!v) return '<div class="prev-empty">ภาพตัวอย่าง<br>จะแสดงที่นี่</div>';
+    // รูปที่เก็บในเว็บไซต์เอง (images/xxx.webp) → ชี้ไปที่โดเมนเว็บไซต์ เพื่อให้แสดงในหลังบ้านได้
+    if (/^images\/[\w.\-]+\.(webp|jpe?g|png)$/i.test(v)) { var wb = String((window.APP_CONFIG && window.APP_CONFIG.WEBSITE_URL) || '').replace(/\/$/, ''), wu = wb + '/' + v; return '<img class="prev-img" src="' + esc(wu) + '" alt="ตัวอย่างรูป" data-zoom="' + esc(wu) + '">'; }
     if (!/^https?:\/\//i.test(v)) return '<div class="xs" style="color:#DC2626">ลิงก์ต้องขึ้นต้นด้วย https://</div>';
     if (!/^https?:\/\/[^\/\s]+\.[^\/\s]{2,}/i.test(v)) return '<div class="prev-empty">กำลังรอลิงก์ที่สมบูรณ์…</div>';
     return '<img class="prev-img" src="' + esc(driveImg(v)) + '" alt="ตัวอย่างรูป" data-zoom="' + esc(driveImg(v)) + '" onerror="this.outerHTML=\'<div class=&quot;xs&quot; style=&quot;color:#DC2626&quot;>โหลดรูปไม่ได้ — ถ้าเป็น Google Drive ให้ตรวจว่าแชร์เป็น “ทุกคนที่มีลิงก์” แล้ว</div>\'">';

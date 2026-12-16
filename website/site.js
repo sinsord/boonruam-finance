@@ -3,7 +3,7 @@
   'use strict';
   var CFG = window.SITE_CONFIG || {};
   var DEFAULTS = {
-    banners: [{ id: 'b1', active: true, badge: 'งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ', title: 'ผลิตและติดตั้งปล่องดูดควัน\nและระบบกรองอากาศ\nสำหรับเครื่องสเตนเตอร์', subtitle: 'รับงานออกแบบ ผลิต และติดตั้ง', image_url: 'images/svc-duct-stenter.webp', image_url2: 'images/svc-filter-box.webp', image_url3: 'images/svc-pipe-run.webp' }],
+    banners: [{ id: 'b1', active: true, badge: 'ปล่องดูดควัน · ระบบกรองอากาศ · สแตนเลส', title: 'ผลิตและติดตั้งปล่องดูดควัน\nและระบบกรองอากาศ\nสำหรับเครื่องสเตนเตอร์', subtitle: 'ออกแบบ ผลิต และติดตั้งระบบท่อดูดควันสแตนเลสและตู้กรองอากาศถึงหน้างาน สำหรับโรงงานสิ่งทอและงานอุตสาหกรรม', image_url: 'images/svc-duct-stenter.webp', image_url2: 'images/svc-filter-box.webp', image_url3: 'images/svc-pipe-run.webp' }],
     stats: [],
     services: [
       {"id":"s1","active":true,"title":"ปล่องดูดควัน (Fume Duct)","desc":"ออกแบบ ผลิต และติดตั้งปล่องดูดควันและท่อระบายอากาศสแตนเลสสำหรับเครื่องสเตนเตอร์และไลน์ผลิตในโรงงาน รวมถึงฮูดดูดควันสแตนเลสสำหรับครัวและห้องผลิต ปรับขนาดตามหน้างานของลูกค้า","chips":"สแตนเลส, ปล่องและท่อตามหน้างาน, ฮูดดูดควันสแตนเลส","image_url":"images/svc-duct-factory.webp","image_url2":"images/svc-duct-stenter.webp","image_url3":"images/svc-hood-kitchen.webp","image_url4":"images/svc-hood-stainless.webp"},
