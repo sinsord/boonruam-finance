@@ -1114,8 +1114,8 @@
       var own = r.id === 'owner';
       return '<tr><td class="u-td"><b>' + esc(r.name) + '</b>' + (own ? ' <span class="badge b-wait">ระบบ</span>' : '') + '<div class="muted xs">' + esc(r.desc || '—') + '</div></td>' +
         '<td data-l="ผู้ใช้งาน">' + (r.users || 0) + ' คน</td><td data-l="สิทธิ์ที่เปิด">' + (own ? 'ทั้งหมด' : permCount(r)) + '</td>' +
-        '<td class="right nowrap"><button class="icon-btn" aria-label="แก้ไข Role ' + esc(r.name) + '" title="' + (own ? 'Role เจ้าของระบบแก้ไขไม่ได้' : 'แก้ไข') + '" data-role-edit="' + esc(r.id) + '"' + (own ? ' disabled' : '') + '>✎</button>' +
-        '<button class="icon-btn danger" aria-label="ลบ Role ' + esc(r.name) + '" title="' + (own ? 'Role เจ้าของระบบลบไม่ได้' : 'ลบ') + '" data-role-del="' + esc(r.id) + '"' + (own ? ' disabled' : '') + '>🗑</button></td></tr>';
+        '<td class="right nowrap"><button class="icon-btn lbl" aria-label="แก้ไข Role ' + esc(r.name) + '" title="' + (own ? 'Role เจ้าของระบบแก้ไขไม่ได้' : 'แก้ไข') + '" data-role-edit="' + esc(r.id) + '"' + (own ? ' disabled' : '') + '>✎ แก้ไข</button>' +
+        '<button class="icon-btn lbl danger" aria-label="ลบ Role ' + esc(r.name) + '" title="' + (own ? 'Role เจ้าของระบบลบไม่ได้' : 'ลบ') + '" data-role-del="' + esc(r.id) + '"' + (own ? ' disabled' : '') + '>🗑 ลบ</button></td></tr>';
     }).join('');
     setHead('กำหนด Role และสิทธิ์การเข้าถึงของแต่ละเมนู');
     main().innerHTML = '<div class="page-head"><div class="muted">' + RM.roles.length + ' Role</div><div class="actions"><button class="btn primary" data-role-add>+ เพิ่ม Role</button></div></div>' +
