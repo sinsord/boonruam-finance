@@ -62,7 +62,7 @@
   function img(url, label) { var u = driveImg(safeUrl(url)); return u ? '<img src="' + esc(u) + '" alt="' + esc(label) + '" loading="lazy">' : '<span>' + esc(label) + '</span>'; }
   function chips(s) { return String(s || '').split(',').map(function (c) { return c.trim(); }).filter(Boolean).map(function (c) { return '<span class="chip">' + esc(c) + '</span>'; }).join(''); }
 
-  var LOGO = '<svg viewBox="0 0 100 100" width="42" height="42" aria-hidden="true"><g fill="#1E3A5F">' + [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) { return '<rect x="46" y="11" width="8" height="12" rx="1.3" transform="rotate(' + a + ' 50 50)"/>'; }).join('') + '</g><circle cx="50" cy="50" r="27" fill="#1E3A5F"/><text x="50" y="51" fill="#fff" font-family="Prompt,sans-serif" font-size="30" font-weight="700" text-anchor="middle" dominant-baseline="central">R</text></svg>';
+  var LOGO = '<img src="logo.svg" width="64" height="48" alt="" style="display:block">';
   function icon(p) { return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
   var IC = { pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>', tel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>', chat: '<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' };
 

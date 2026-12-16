@@ -137,21 +137,10 @@
     for (var i = 0; i < n; i++) s += '<rect x="' + (cx - w / 2) + '" y="' + r0 + '" width="' + w + '" height="' + h + '" rx="1.4" transform="rotate(' + (i * 360 / n) + ' ' + cx + ' ' + cx + ')"/>';
     return s;
   }
-  // full=true → ตราวงรีเต็มใบ (หน้าล็อกอิน) / false → ตราเฟืองย่อ (เมนูข้าง)
+  // โลโก้บริษัทจริง (frontend/logo-white.svg) — พื้นหลังเข้ม; full=ใบใหญ่หน้าล็อกอิน
   function logoSvg(size, full) {
-    if (full) {
-      return '<svg class="logo-full" width="' + size + '" height="' + size + '" viewBox="0 0 200 200" role="img" aria-label="ตราบริษัท บุญรวมการช่าง จำกัด">' +
-        '<defs><path id="topArc" d="M 24 100 A 76 76 0 0 1 176 100"/><path id="botArc" d="M 176 100 A 76 76 0 0 1 24 100"/></defs>' +
-        '<circle cx="100" cy="100" r="96" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="100" cy="100" r="90" fill="none" stroke="#fff"/>' +
-        '<circle cx="100" cy="100" r="56" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="19" cy="100" r="2.4" fill="#fff"/><circle cx="181" cy="100" r="2.4" fill="#fff"/>' +
-        '<text fill="#fff" font-family="Prompt,sans-serif" font-size="13.5" font-weight="600" letter-spacing=".5"><textPath href="#topArc" startOffset="50%" text-anchor="middle">บริษัท บุญรวมการช่าง จำกัด</textPath></text>' +
-        '<text fill="#fff" font-family="Prompt,sans-serif" font-size="9" font-weight="500" letter-spacing="1.5"><textPath href="#botArc" startOffset="50%" text-anchor="middle">BOONRUAM KRANCHANG CO.,LTD.</textPath></text>' +
-        '<g fill="#fff" aria-hidden="true">' + gearTeeth(12, 49, 9, 13, 100) + '</g>' +
-        '<circle cx="100" cy="100" r="40" fill="#fff"/><text x="100" y="101" fill="#1E3A5F" font-family="Prompt,sans-serif" font-size="46" font-weight="700" text-anchor="middle" dominant-baseline="central">R</text></svg>';
-    }
-    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 100" role="img" aria-label="บุญรวมการช่าง">' +
-      '<g fill="#fff">' + gearTeeth(8, 11, 8, 12, 50) + '</g><circle cx="50" cy="50" r="27" fill="#fff"/>' +
-      '<text x="50" y="51" fill="#152A46" font-family="Prompt,sans-serif" font-size="30" font-weight="700" text-anchor="middle" dominant-baseline="central">R</text></svg>';
+    var w = full ? size : Math.round(size * 1.3);
+    return '<img class="' + (full ? 'logo-full ' : '') + 'logo-img" src="logo-white.svg" alt="ตราบริษัท บุญรวมการช่าง จำกัด" style="width:' + w + 'px;height:auto">';
   }
   var ICONS = {
     dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
