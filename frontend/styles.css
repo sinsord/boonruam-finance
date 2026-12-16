@@ -535,3 +535,5 @@ input[type=file]::file-selector-button:hover { background: #f1f5fb; }
 .field label { font-size: 14.5px; }
 .sidebar nav a, .nav-item { min-height: 48px; font-size: 16px; }
 .icon-btn.lbl { font-size: 16px; padding: 8px 14px; gap: 6px; white-space: nowrap; }
+.img-add { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 2px 0 10px; }
+.img-rm { margin-left: 10px; min-height: 34px !important; padding: 4px 12px !important; font-size: 13.5px !important; }

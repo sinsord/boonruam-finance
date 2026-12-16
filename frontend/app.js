@@ -1453,7 +1453,7 @@
     if (t === 'textarea') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><textarea id="' + id + '" name="' + k + '" rows="' + (f[5] || 3) + '">' + esc(v) + '</textarea></div>';
     if (t === 'select') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + '</label><select id="' + id + '" name="' + k + '">' + f[3].map(function (o) { return '<option value="' + o[0] + '"' + (String(v || f[3][0][0]) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
     var first = !/^image_url[2-5]$/.test(k);
-    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + (first ? ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span>' : '') + '</label><div class="imgrow"><div class="imgcol"><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '">' + (first ? '<div class="hint">อัปโหลดรูปจากเครื่อง (หรือลากรูปมาวาง / วางรูปที่คัดลอกในช่องนี้) หรือวางลิงก์ก็ได้ · ชี้ ⓘ เพื่อดูวิธีใช้ลิงก์ Drive · ใส่ได้สูงสุด 5 รูป เว็บไซต์จะเลื่อนรูปให้เอง' + '</div>' : '') + '<div class="imgbtns"><button type="button" class="btn small primary" data-img-up="' + id + '">อัปโหลดรูป</button><button type="button" class="btn small" data-img-pick="' + id + '">เลือกจากคลังรูป</button><input type="file" accept="image/*" hidden data-img-file="' + id + '"></div></div><div class="prev slot">' + cmsPrev(v) + '</div></div></div>';
+    if (t === 'image') return '<div class="field full"><label for="' + id + '">' + esc(f[1]) + (first ? ' <span class="tip" tabindex="0" role="img" aria-label="วิธีใช้ลิงก์รูปจาก Google Drive" data-tip="' + esc(IMG_TIP) + '">ⓘ</span>' : '') + '</label><div class="imgrow"><div class="imgcol"><input id="' + id + '" name="' + k + '" type="text" inputmode="url" data-imgprev placeholder="https://drive.google.com/file/d/…/view" value="' + esc(v) + '">' + (first ? '<div class="hint">อัปโหลดรูปจากเครื่อง (หรือลากรูปมาวาง / วางรูปที่คัดลอกในช่องนี้) หรือวางลิงก์ก็ได้ · ชี้ ⓘ เพื่อดูวิธีใช้ลิงก์ Drive' + '</div>' : '') + '<div class="imgbtns"><button type="button" class="btn small primary" data-img-up="' + id + '">อัปโหลดรูป</button><button type="button" class="btn small" data-img-pick="' + id + '">เลือกจากคลังรูป</button><input type="file" accept="image/*" hidden data-img-file="' + id + '"></div></div><div class="prev slot">' + cmsPrev(v) + '</div></div></div>';
     var tip = f[3] ? ' <span class="tip" tabindex="0" role="img" aria-label="คำอธิบาย" data-tip="' + esc(f[3]) + '">ⓘ</span>' : '';
     return '<div class="field' + (f[5] === 'half' ? '' : ' full') + '"><label for="' + id + '">' + esc(f[1]) + tip + '</label><input id="' + id + '" name="' + k + '" type="text" value="' + esc(v) + '"' + (f[4] ? ' placeholder="' + esc(f[4]) + '"' : '') + '></div>';
   }
@@ -1724,6 +1724,34 @@
       return cmsSave(key, items).then(paintCms);
     });
     m.el.setAttribute('data-edit-key', key); m.el.setAttribute('data-edit-idx', String(idx));
+    cmsImgSlots(m.el);
+  }
+  // ช่องรูปเพิ่มเติม: เริ่มจากรูปที่ 1 แล้วกด "+ เพิ่มรูปที่ N" ทีละรูป จนถึงจำนวนสูงสุด
+  function cmsImgSlots(root) {
+    var ex = Array.prototype.filter.call(root.querySelectorAll('input[name^="image_url"]'), function (i) { return /^image_url[2-5]$/.test(i.name); }).map(function (i) { return i.closest('.field'); });
+    if (!ex.length) return;
+    var total = ex.length + 1, bar = document.createElement('div');
+    bar.className = 'img-add'; ex[ex.length - 1].after(bar);
+    ex.forEach(function (f) {
+      if (!f.querySelector('input').value.trim()) f.style.display = 'none';
+      f.querySelector('label').insertAdjacentHTML('beforeend', ' <button type="button" class="btn small img-rm">✕ เอาออก</button>');
+    });
+    function upd() {
+      var used = ex.filter(function (f) { return f.style.display !== 'none'; }).length + 1, nx = ex.filter(function (f) { return f.style.display === 'none'; })[0];
+      bar.innerHTML = (nx ? '<button type="button" class="btn primary img-more">+ เพิ่มรูปที่ ' + (ex.indexOf(nx) + 2) + '</button>' : '<button type="button" class="btn" disabled>ครบ ' + total + ' รูปแล้ว</button>') +
+        '<span class="muted sm">ใช้อยู่ ' + used + ' / ' + total + ' รูป · เพิ่มได้สูงสุด ' + total + ' รูป</span>';
+    }
+    bar.addEventListener('click', function (e) {
+      if (!e.target.closest('.img-more')) return;
+      var nx = ex.filter(function (f) { return f.style.display === 'none'; })[0];
+      if (nx) { nx.style.display = ''; nx.querySelector('input').focus(); upd(); }
+    });
+    ex.forEach(function (f) {
+      f.querySelector('.img-rm').addEventListener('click', function () {
+        var inp = f.querySelector('input'); inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); f.style.display = 'none'; upd();
+      });
+    });
+    upd();
   }
   function cmsSection(key) { var out = null; CMS_PAGES.forEach(function (p) { p.sections.forEach(function (x) { if (x.key === key && !out) out = { page: p, sec: x }; }); }); return out; }
   // ---------- ดูตัวอย่าง: ฝังหน้าเว็บจริง (โหมด preview) แล้วส่งข้อมูลที่ยังไม่บันทึกเข้าไปวาด ----------
