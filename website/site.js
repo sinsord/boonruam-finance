@@ -6,11 +6,11 @@
     banners: [{ id: 'b1', active: true, badge: 'งานโลหะ · สเตนเลส · อุตสาหกรรมสิ่งทอ', title: 'ผลิตและติดตั้งปล่องดูดควัน\nและระบบกรองอากาศ\nสำหรับเครื่องสเตนเตอร์', subtitle: 'รับงานออกแบบ ผลิต และติดตั้ง', image_url: 'images/hall-stenter-line.webp', image_url2: 'images/hall-duct-run.webp', image_url3: 'images/duct-over-stenter-team.webp', image_url4: 'images/duct-over-stenter-line.webp', image_url5: 'images/stack-exterior.webp' }],
     stats: [],
     services: [
-      { id: 's1', active: true, title: 'ปล่องดูดควัน (Fume Duct)', desc: 'ออกแบบและผลิตปล่องดูดควันสเตนเลสสำหรับโรงงานสิ่งทอและอุตสาหกรรม ตามขนาดและหน้างานของลูกค้า', chips: 'สเตนเลส, ออกแบบตามหน้างาน', image_url: 'images/large-pipes-team.webp' },
-      { id: 's2', active: true, title: 'ระบบกรองอากาศ (Air Filtration)', desc: 'ติดตั้งระบบกรองอากาศและดักฝุ่น/ไอน้ำมันสำหรับเครื่องสเตนเตอร์ โดยเลือกสเปกตามหน้างาน', chips: 'ดักฝุ่น/ไอน้ำมัน, เลือกสเปกตามหน้างาน', image_url: 'images/filter-unit-railing.webp' },
-      { id: 's3', active: true, title: 'ติดตั้งและซ่อมบำรุง', desc: 'บริการติดตั้งหน้างาน พร้อมสอบถามแผนตรวจเช็กและบำรุงรักษาตามรอบ', chips: 'ติดตั้งหน้างาน, ตรวจเช็กตามรอบ', image_url: 'images/access-door-inspection.webp' },
+      { id: 's1', active: true, title: 'ปล่องดูดควัน (Fume Duct)', desc: 'ออกแบบและผลิตปล่องดูดควันสเตนเลสสำหรับโรงงานสิ่งทอและอุตสาหกรรม ตามขนาดและหน้างานของลูกค้า', chips: 'สเตนเลส, ออกแบบตามหน้างาน', image_url: 'images/svc-duct-factory.webp', image_url2: 'images/svc-duct-stenter.webp', image_url3: 'images/svc-hood-kitchen.webp', image_url4: 'images/svc-hood-stainless.webp' },
+      { id: 's2', active: true, title: 'ระบบกรองอากาศ (Air Filtration)', desc: 'ติดตั้งระบบกรองอากาศและดักฝุ่น/ไอน้ำมันสำหรับเครื่องสเตนเตอร์ โดยเลือกสเปกตามหน้างาน', chips: 'ดักฝุ่น/ไอน้ำมัน, เลือกสเปกตามหน้างาน', image_url: 'images/svc-filter-box.webp', image_url2: 'images/svc-filter-open.webp', image_url3: 'images/svc-filter-carbon.webp', image_url4: 'images/svc-filter-panel.webp' },
+      { id: 's3', active: true, title: 'ติดตั้งและซ่อมบำรุง', desc: 'บริการติดตั้งหน้างาน พร้อมสอบถามแผนตรวจเช็กและบำรุงรักษาตามรอบ', chips: 'ติดตั้งหน้างาน, ตรวจเช็กตามรอบ', image_url: 'images/svc-pipe-run.webp', image_url2: 'images/svc-pipe-elbow.webp' },
       {"id": "s4", "active": true, "title": "งานผลิตท่อดักท์โลหะ (Custom Duct Fabrication)", "desc": "ผลิตท่อดักท์และชิ้นส่วนโลหะตามแบบสำหรับโรงงานอุตสาหกรรม", "chips": "", "image_url": "images/large-pipes-team.webp"},
-      {"id": "s5", "active": true, "title": "งานสเตนเลสแปรรูป", "desc": "งานแปรรูปและผลิตชิ้นส่วนสเตนเลสตามแบบที่ลูกค้าต้องการ", "chips": "", "image_url": "images/machine-ducts.webp"},
+      {"id": "s5", "active": true, "title": "งานสเตนเลสแปรรูป", "desc": "งานแปรรูปและผลิตชิ้นส่วนสเตนเลสตามแบบที่ลูกค้าต้องการ", "chips": "", "image_url": "images/svc-ss-funnel.webp", "image_url2": "images/svc-ss-fitting.webp", "image_url3": "images/machine-ducts.webp"},
       {"id": "s6", "active": true, "title": "ระบบท่อดูดควันเครื่องสเตนเตอร์", "desc": "ออกแบบและติดตั้งระบบท่อดูดควันสำหรับเครื่องสเตนเตอร์ในโรงงานสิ่งทอ", "chips": "", "image_url": "images/duct-over-stenter-line.webp"}
     ],
     about: { image_url: 'images/platform-duct-team.webp', title: 'เกี่ยวกับบุญรวมการช่าง', story: '', text: 'รับงานโลหะสเตนเลส เน้นปล่องดูดควันและระบบกรองอากาศสำหรับเครื่องสเตนเตอร์', points: [] },
@@ -58,6 +58,16 @@
   function driveImg(u) {
     var m = u.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?(?:[^#]*&)?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})/i);
     return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600' : u;
+  }
+  // แกลเลอรีบริการ: รวมรูปสูงสุด 4 รูป (image_url, image_url2-4)
+  function svcImgs(s) {
+    function pick(o) { return [o.image_url, o.image_url2, o.image_url3, o.image_url4].filter(function (u) { return safeUrl(u); }).slice(0, 4); }
+    var l = pick(s || {});
+    return l;
+  }
+  function gal(s) {
+    var l = svcImgs(s); if (!l.length) return '';
+    return '<div class="gal g' + l.length + '">' + l.map(function (u) { return '<img src="' + esc(driveImg(u)) + '" alt="' + esc(s.title) + '" loading="lazy">'; }).join('') + '</div>';
   }
   function img(url, label) { var u = driveImg(safeUrl(url)); return u ? '<img src="' + esc(u) + '" alt="' + esc(label) + '" loading="lazy">' : '<span>' + esc(label) + '</span>'; }
   function chips(s) { return String(s || '').split(',').map(function (c) { return c.trim(); }).filter(Boolean).map(function (c) { return '<span class="chip">' + esc(c) + '</span>'; }).join(''); }
@@ -142,7 +152,7 @@
       steps.map(function (_, i) { return '<button type="button" class="sl-dot' + (i === 0 ? ' on' : '') + '" aria-label="ไปสไลด์ที่ ' + (i + 1) + '"></button>'; }).join('') + '</div>' : '';
     set('hero', '<div class="slides" aria-live="off">' + slides + '</div>' + ctl);
     initSlider($('hero'), steps);
-    set('svc', active(c.services).slice(0, 3).map(function (s) { return '<div class="card svc">' + (safeUrl(s.image_url) ? '<div class="svc-img">' + img(s.image_url, s.title) + '</div>' : '<div class="ic" aria-hidden="true">' + esc(String(s.title).charAt(0)) + '</div>') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
+    set('svc', active(c.services).slice(0, 3).map(function (s) { return '<div class="card svc">' + (gal(s) ? '<div class="svc-img">' + gal(s) + '</div>' : '<div class="ic" aria-hidden="true">' + esc(String(s.title).charAt(0)) + '</div>') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
     set('about', '<div class="ph light">' + img(c.about.image_url, 'ภาพโรงงาน/ทีมงาน') + '</div><div><h2 class="sec-h">' + esc(c.about.title) + '</h2><p class="muted">' + esc(c.about.text) + '</p><div class="pts">' +
       (c.about.points || []).map(function (p) { return '<div class="pt"><i aria-hidden="true">✓</i><div><b>' + esc(p.t) + '</b><br><span>' + esc(p.d) + '</span></div></div>'; }).join('') + '</div><p style="margin-top:20px"><a class="btn" href="about.html">อ่านเกี่ยวกับเราเพิ่มเติม →</a></p></div>');
     socials(c);
@@ -158,11 +168,11 @@
     set('about-story', (para(a.story) || '') ? '<div class="about"><div class="ph light">' + img(a.image_url, 'ภาพบริษัท') + '</div><div class="story"><h2 class="sec-h">เรื่องราวของเรา</h2>' + para(a.story) + '</div></div>' : (safeUrl(a.image_url) ? '<div class="ph light wide">' + img(a.image_url, 'ภาพบริษัท') + '</div>' : ''));
     var tlWrap = $('about-timeline-wrap'); if (tlWrap) tlWrap.style.display = tl.length ? '' : 'none';
     set('about-timeline', tl.map(function (x) { return '<div class="tl-i"><div class="tl-y">' + esc(x.year || '') + '</div><div><b>' + esc(x.title) + '</b>' + (x.desc ? '<p>' + esc(x.desc) + '</p>' : '') + '</div></div>'; }).join(''));
-    set('about-do', svc.map(function (s) { return '<div class="card svc">' + (safeUrl(s.image_url) ? '<div class="svc-img">' + img(s.image_url, s.title) + '</div>' : '') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
+    set('about-do', svc.map(function (s) { return '<div class="card svc">' + (gal(s) ? '<div class="svc-img">' + gal(s) + '</div>' : '') + '<h3>' + esc(s.title) + '</h3><p>' + esc(s.desc) + '</p></div>'; }).join(''));
     socials(c);
   }
   function services(c) {
-    set('svc-blocks', active(c.services).map(function (s) { return '<div class="card blk"><div class="ph light">' + img(s.image_url, s.title) + '</div><div><h2>' + esc(s.title) + '</h2><p>' + esc(s.desc) + '</p><div class="chips">' + chips(s.chips) + '</div></div></div>'; }).join(''));
+    set('svc-blocks', active(c.services).map(function (s) { return '<div class="card blk"><div class="ph light">' + (gal(s) || img('', s.title)) + '</div><div><h2>' + esc(s.title) + '</h2><p>' + esc(s.desc) + '</p><div class="chips">' + chips(s.chips) + '</div></div></div>'; }).join(''));
     set('steps', c.process.map(function (p, i) { return '<div class="card step"><div class="n">' + (i + 1) + '</div><b>' + esc(p.t) + '</b><span>' + esc(p.d) + '</span></div>'; }).join(''));
   }
   function contact(c) {

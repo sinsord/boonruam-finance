@@ -157,3 +157,11 @@ form.f h2 { font-size: 22px; }
 .tl-y { font-family: 'Prompt', sans-serif; font-weight: 600; color: var(--accent); }
 .tl-i p { margin: 4px 0 0; color: var(--muted); }
 @media (max-width: 640px) { .tl-i { grid-template-columns: 1fr; gap: 2px; } }
+
+/* แกลเลอรีหลายรูปในการ์ดบริการ */
+.gal { display: grid; gap: 3px; width: 100%; height: 100%; }
+.gal img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
+.gal.g2 { grid-template-columns: 1fr 1fr; }
+.gal.g3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; } .gal.g3 img:first-child { grid-row: 1 / 3; }
+.gal.g4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.ph .gal { border-radius: inherit; overflow: hidden; }
