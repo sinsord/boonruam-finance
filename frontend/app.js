@@ -577,15 +577,16 @@
       var run = S.projects.filter(function (p) { return p.status === 'กำลังดำเนินการ'; }).length;
       var done = S.projects.filter(function (p) { return p.status === 'เสร็จสิ้น'; }).length;
       var wait = S.projects.filter(function (p) { return p.status === 'รอดำเนินการ'; }).length;
+      var closed = S.projects.filter(function (p) { return p.status === 'จบงาน'; }).length;
       var contract = 0, cost = 0, profit = 0;
       ps.forEach(function (p) { contract += num(p.contract_value); cost += num(p.expense); profit += num(p.profit); });
-      var stOpts = ['', 'กำลังดำเนินการ', 'เสร็จสิ้น', 'รอดำเนินการ', 'ยกเลิก'].map(function (s) {
+      var stOpts = ['', 'กำลังดำเนินการ', 'เสร็จสิ้น', 'จบงาน', 'รอดำเนินการ', 'ยกเลิก'].map(function (s) {
         return '<option value="' + esc(s) + '"' + ((S.pst || '') === s ? ' selected' : '') + '>' + (s || 'ทั้งหมด') + '</option>';
       }).join('');
       main().innerHTML =
         
         '<div class="kpi2-row">' +
-        projKpi('โครงการทั้งหมด', S.projects.length, '', 'กำลังดำเนินการ ' + run + ' · เสร็จสิ้น ' + done + ' · รอ ' + wait) +
+        projKpi('โครงการทั้งหมด', S.projects.length, '', 'กำลังดำเนินการ ' + run + ' · เสร็จสิ้น ' + done + ' · จบงาน ' + closed + ' · รอ ' + wait) +
         projKpi('มูลค่างานรวม', '฿' + money0(contract), '', 'ทุกโครงการที่ยังไม่ยกเลิก') +
         projKpi('ซื้อของ/ต้นทุนรวม', '฿' + money0(cost), 'var(--expense)', contract > 0 ? 'คิดเป็น ' + Math.round(cost / contract * 100) + '% ของมูลค่างาน' : '') +
         projKpi('กำไรรวม', '฿' + money0(profit), 'var(--income)', 'จากรายรับที่รับแล้ว') + '</div>' +
@@ -707,6 +708,19 @@
     var z = e.target.closest && e.target.closest('[data-zoom]');
     if (z) { e.preventDefault(); zoomImg(z.getAttribute('data-zoom')); }
   });
+  // รูปย่อในรายการ CMS (รองรับ images/... ของเว็บไซต์ และลิงก์ Drive) + จำนวนรูปถ้ามีหลายรูป
+  function webImgUrl(v) {
+    v = String(v || '').trim();
+    if (/^images\/[\w.\-]+\.(webp|jpe?g|png)$/i.test(v)) return String((window.APP_CONFIG && window.APP_CONFIG.WEBSITE_URL) || '').replace(/\/$/, '') + '/' + v;
+    return /^https?:\/\//i.test(v) ? driveImg(v) : '';
+  }
+  function cmsThumb(it) {
+    if (!it) return '';
+    var all = [it.image_url, it.image_url2, it.image_url3, it.image_url4, it.image_url5].filter(function (x) { return String(x || '').trim(); });
+    if (!all.length) return '';
+    var u = webImgUrl(all[0]);
+    return u ? '<span class="li-img"><img src="' + esc(u) + '" alt="" loading="lazy">' + (all.length > 1 ? '<i>' + all.length + '</i>' : '') + '</span>' : '';
+  }
   function cmsPrev(v) {
     v = String(v || '').trim();
     if (!v) return '<div class="prev-empty">ภาพตัวอย่าง<br>จะแสดงที่นี่</div>';
@@ -956,16 +970,16 @@
             '<span class="muted xs">ลิงก์หมดอายุ</span> <button class="btn small" data-u-regen="' + esc(u.id) + '">สร้างลิงก์ใหม่</button>' :
             '<button class="btn small line-btn" data-u-line="' + esc(u.id) + '">ส่งลิงก์</button> <button class="btn small" data-u-copy="' + esc(u.id) + '">คัดลอกลิงก์</button>') + '</div>';
         } else st = on ? '<span class="stat s-active"><span class="dot"></span>ใช้งานอยู่</span>' : '<span class="stat s-off"><span class="dot"></span>ปิดใช้งาน</span>';
-        return '<tr' + (!u.linked ? ' style="background:#fffdf7"' : '') + '><td><div class="u-cell">' + pic + '<div><div><b>' + esc(u.full_name || u.name) + '</b>' + (u.full_name && u.name !== u.full_name ? ' <span class="muted xs">(' + esc(u.name) + ')</span>' : '') + '</div><div class="muted xs">' + sub + '</div></div></div></td>' +
-          '<td><select class="role-sel ' + (ROLE_CLS[u.role] || '') + '" data-user-role="' + esc(u.id) + '" aria-label="บทบาท"' + (self ? ' disabled' : '') + '>' + opts + '</select></td><td>' + st + '</td>' +
-          '<td><label class="switch"><input type="checkbox" data-user-active="' + esc(u.id) + '"' + (on ? ' checked' : '') + (self ? ' disabled' : '') + ' aria-label="เปิดใช้งาน"><span class="knob"></span></label></td>' +
+        return '<tr' + (!u.linked ? ' style="background:#fffdf7"' : '') + '><td class="u-td"><div class="u-cell">' + pic + '<div><div><b>' + esc(u.full_name || u.name) + '</b>' + (u.full_name && u.name && u.name !== u.full_name ? ' <span class="muted xs">(' + esc(u.name) + ')</span>' : '') + '</div><div class="muted xs">' + sub + '</div></div></div></td>' +
+          '<td data-l="บทบาท"><select class="role-sel ' + (ROLE_CLS[u.role] || '') + '" data-user-role="' + esc(u.id) + '" aria-label="บทบาท"' + (self ? ' disabled' : '') + '>' + opts + '</select></td><td data-l="สถานะ">' + st + '</td>' +
+          '<td data-l="เปิดใช้งาน"><label class="switch"><input type="checkbox" data-user-active="' + esc(u.id) + '"' + (on ? ' checked' : '') + (self ? ' disabled' : '') + ' aria-label="เปิดใช้งาน"><span class="knob"></span></label></td>' +
           '<td class="right">' + (!u.linked ? '<button class="icon-btn danger" aria-label="ลบบัญชี" data-u-del="' + esc(u.id) + '">🗑</button>' : '') + '</td></tr>';
       }).join('');
       setHead(users.length + ' บัญชี');
       main().innerHTML = '<div class="page-head"><div class="stat-row" style="margin:0"><span class="stat s-active"><span class="dot"></span>ใช้งานอยู่ ' + act + '</span><span class="stat s-pending"><span class="dot"></span>รอผูก LINE ' + pend + '</span><span class="stat s-off"><span class="dot"></span>ปิดใช้งาน ' + off + '</span></div>' +
         '<div class="actions"><button class="btn" data-nav-go="roles">▦ สิทธิ์การเข้าถึง</button><button class="btn primary" data-u-add>+ เพิ่มผู้ใช้</button></div></div>' +
         '<div class="card" style="padding:4px 4px 0">' +
-        (users.length ? '<div class="table-wrap"><table class="dt"><thead><tr><th>ผู้ใช้</th><th>บทบาท</th><th>สถานะการเข้าถึง</th><th>เปิดใช้งาน</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">ไม่มีผู้ใช้</div>') + '</div>' +
+        (users.length ? '<div class="table-wrap"><table class="dt cardify"><thead><tr><th>ผู้ใช้</th><th>บทบาท</th><th>สถานะการเข้าถึง</th><th>เปิดใช้งาน</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="empty">ไม่มีผู้ใช้</div>') + '</div>' +
         '<div class="note-box"><b>สถานะการเข้าถึง</b> บอกว่าตอนนี้ผู้ใช้เข้าระบบได้ไหม — <b>ใช้งานอยู่</b> ผูก LINE แล้วใช้ได้เลย · <b>รอผูก LINE</b> สร้างบัญชีไว้ก่อนแล้ว กด “ส่งลิงก์” ให้เขาเปิดเพื่อผูกบัญชี (ลิงก์ใช้ได้ครั้งเดียว หมดอายุใน 7 วัน) · <b>ปิดใช้งาน</b> ระงับชั่วคราวโดยไม่ลบบัญชี — คนที่เข้าสู่ระบบด้วย LINE เองโดยไม่มีลิงก์จะอยู่สถานะนี้ จนกว่าคุณจะเปิดสวิตช์</div>';
       main().onclick = function (e) {
         var t = e.target.closest('[data-u-add],[data-u-copy],[data-u-line],[data-u-regen],[data-u-del]');
@@ -1570,7 +1584,7 @@
       return '<div class="muted sm" style="padding:0 16px 6px">' + items.length + ' รายการ' + (items.length ? ' · แสดง ' + shown + ' · ซ่อน ' + (items.length - shown) : ' — ยังไม่มีรายการ เว็บไซต์จะแสดงเนื้อหาตั้งต้น (ถ้ามี)') + '</div>' +
         (items.length ? '<div class="table-wrap"><table class="dt"><tbody>' + items.map(function (it, i) {
           var on = onOf(it);
-          return '<tr><td><b>' + esc(String((it && it[def.title]) || '(ไม่มีชื่อ)').split('\n')[0]) + '</b><div class="muted xs">' + esc((it && it[def.sub]) || '').slice(0, 90) + '</div></td><td><button type="button" class="badge ' + (on ? 'b-done' : 'b-wait') + '" data-cms-toggle="' + i + '" title="กดเพื่อ' + (on ? 'ซ่อน' : 'แสดง') + '">' + (on ? 'แสดง' : 'ซ่อน') + '</button></td>' +
+          return '<tr><td><div class="li">' + cmsThumb(it) + '<div class="li-t"><b>' + esc(String((it && it[def.title]) || '(ไม่มีชื่อ)').split('\n')[0]) + '</b><div class="muted xs">' + esc((it && it[def.sub]) || '').slice(0, 90) + '</div></div></div></td><td><button type="button" class="badge ' + (on ? 'b-done' : 'b-wait') + '" data-cms-toggle="' + i + '" title="กดเพื่อ' + (on ? 'ซ่อน' : 'แสดง') + '">' + (on ? 'แสดง' : 'ซ่อน') + '</button></td>' +
             '<td class="right nowrap"><button class="icon-btn" aria-label="เลื่อนขึ้น" data-cms-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button><button class="icon-btn" aria-label="เลื่อนลง" data-cms-down="' + i + '"' + (i === items.length - 1 ? ' disabled' : '') + '>↓</button><button class="icon-btn" aria-label="แก้ไข" data-cms-edit="' + i + '">✎</button><button class="icon-btn danger" aria-label="ลบ" data-cms-del="' + i + '">🗑</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '');
     }
