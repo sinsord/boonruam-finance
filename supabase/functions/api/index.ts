@@ -141,9 +141,9 @@ async function audit(u: { display_name: string }, action: string, entity: string
 }
 
 // ---------- Session ของระบบเอง (กันล็อกอินหลุดเพราะ ID Token ของ LINE อายุแค่ 1 ชม.) ----------
-// ล็อกอินด้วย LINE สำเร็จครั้งหนึ่งแล้วออก session ลงนามด้วย HMAC (30 วัน ต่ออายุทุกครั้งที่เปิดแอป)
+// ล็อกอินด้วย LINE สำเร็จครั้งหนึ่งแล้วออก session ลงนามด้วย HMAC (1 วัน ต่ออายุทุกครั้งที่เปิดแอป)
 // ผู้ใช้ที่ถูกปิดใช้งานหรือลบจะเข้าไม่ได้ทันที เพราะทุกคำขอยังโหลดผู้ใช้จาก DB
-const SESSION_DAYS = 30;
+const SESSION_DAYS = 1;
 const enc = new TextEncoder();
 let _hk: CryptoKey | null = null;
 const hkey = async () => (_hk ||= await crypto.subtle.importKey('raw', enc.encode('bk-session:' + Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']));
